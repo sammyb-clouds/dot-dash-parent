@@ -2450,6 +2450,9 @@ return (
       const [manualSsid, setManualSsid] = useState(presetSsid || '');
       const [pass, setPass] = useState(presetPass || '');
       const [showPass, setShowPass] = useState(false);
+      const [noPass, setNoPass] = useState(false);
+      const [passMissing, setPassMissing] = useState(false);
+      const passRef = useRef(null);
       const [tz, setTz] = useState(guessDeviceTz);
       const codeRef = useRef('');
       // Set once a join or a first contact has failed: the intro then carries
@@ -2542,6 +2545,7 @@ return (
       const connect = async () => {
         const chosen = ssid === '__other__' ? manualSsid.trim() : ssid;
         if (!chosen) return setError('Choose a network, or type its name.');
+        if (!pass && !noPass) { setPassMissing(true); passRef.current?.focus(); return; }
         setError(''); setPhase('WORKING'); setStatus(`Connecting your Dot Dash to ${chosen}…`);
 
         const http = CapacitorHttp;
@@ -2712,14 +2716,24 @@ return (
                   className="w-full bg-sunken px-4 py-3 rounded-control outline-none border border-rule focus:border-accent"
                   value={manualSsid} onChange={(e) => setManualSsid(e.target.value)} />
               )}
-              <div className="relative">
-                <input type={showPass ? 'text' : 'password'} placeholder="Password (leave blank if none)" autoComplete="off" autoCapitalize="none" autoCorrect="off"
-                  className="w-full bg-sunken pl-4 pr-12 py-3 rounded-control outline-none border border-rule focus:border-accent"
-                  value={pass} onChange={(e) => setPass(e.target.value)} />
-                <button type="button" onClick={() => setShowPass((v) => !v)} aria-label={showPass ? 'Hide password' : 'Show password'}
-                  className="absolute inset-y-0 right-0 px-3 flex items-center text-muted active:text-muted">
-                  {showPass ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                </button>
+              <div>
+                <div className="text-sm font-bold text-ink uppercase tracking-wider mb-1">Wi-Fi password</div>
+                <div className="relative">
+                  <input ref={passRef} type={showPass ? 'text' : 'password'} placeholder="Type your Wi-Fi password" autoComplete="off" autoCapitalize="none" autoCorrect="off"
+                    disabled={noPass}
+                    className={`w-full bg-sunken pl-4 pr-12 py-3 rounded-control outline-none border-2 font-bold disabled:opacity-50 ${passMissing ? 'border-danger' : 'border-accent'}`}
+                    value={pass} onChange={(e) => { setPass(e.target.value); setPassMissing(false); }} />
+                  <button type="button" onClick={() => setShowPass((v) => !v)} aria-label={showPass ? 'Hide password' : 'Show password'}
+                    className="absolute inset-y-0 right-0 px-3 flex items-center text-muted active:text-muted">
+                    {showPass ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                  </button>
+                </div>
+                {passMissing && <div className="text-danger text-sm mt-1">Type your Wi-Fi password first.</div>}
+                <label className="flex items-center gap-2 mt-2 text-sm text-muted">
+                  <input type="checkbox" checked={noPass}
+                    onChange={(e) => { setNoPass(e.target.checked); setPassMissing(false); if (e.target.checked) setPass(''); }} />
+                  My network has no password
+                </label>
               </div>
               {isNew && (
                 <div>
@@ -2730,7 +2744,7 @@ return (
                   </select>
                 </div>
               )}
-              <button onClick={connect} className="w-full bg-accent text-accent-ink font-bold py-4 rounded-control">Connect</button>
+              <button onClick={connect} className={`w-full bg-accent text-accent-ink font-bold py-4 rounded-control ${!pass && !noPass ? 'opacity-50' : ''}`}>Connect</button>
             </>
           )}
 
