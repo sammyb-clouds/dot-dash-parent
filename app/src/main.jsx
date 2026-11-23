@@ -984,9 +984,22 @@ import voiceWorkletSource from './voiceWorklet.js?raw';
     // version -- the walkie runs its own version track, so the same number means
     // different builds on different lines. A device that publishes nothing is a
     // device on the old firmware, which held ten.
+    //
+    // Three cases, because "nothing yet" is not "nothing ever": the marker
+    // arrives over MQTT, so on a cold start, reconnect or slow resume the map is
+    // empty for a while and answering ten would turn away the 11th friend on a
+    // device that holds twenty. So: the reported number if there is one; else
+    // ten if the device has spoken (its firmware marker is in) but sent no
+    // contacts marker, which is genuinely old firmware; else null, not heard
+    // from yet. Callers must not claim a number for null.
     const CONTACTS_FLOOR = 10;
-    const contactLimitFor = (dev, reported = {}) =>
-      (dev && reported[dev.id]) || CONTACTS_FLOOR;
+    const contactLimitFor = (dev, reported = {}, firmware = {}) => {
+      if (!dev) return null;
+      if (reported[dev.id]) return reported[dev.id];
+      if (firmware[dev.id]) return CONTACTS_FLOOR;
+      return null;
+    };
+    const CONTACTS_CHECKING = "Still checking how many friends this Dot Dash holds. Make sure it's on and connected, then try again.";
     const MAX_PHRASES = 20;
 
     // Text the device can actually carry over the wire.
@@ -2148,7 +2161,7 @@ import voiceWorkletSource from './voiceWorklet.js?raw';
           <div className="flex-1 flex flex-col px-4 overflow-hidden" style={{ paddingTop: 'max(env(safe-area-inset-top), 1rem)' }}>
             
             {activeTab === 'chat' && <ChatView unreadByChild={unreadByChild} mqttClient={mqttClient} messages={messages} setMessages={setMessages} parentProfile={parentProfile} devices={devices} activeChildId={activeChildId} setActiveChildId={setActiveChildId} childOnlineStatus={childOnlineStatus} activeChildLabel={activeChildLabel} user={user} deviceVoice={deviceVoice} />}
-            {activeTab === 'monitor' && <MonitorView monitorMessages={monitorMessages} devices={devices} activeChildId={activeChildId} setActiveChildId={setActiveChildId} activeChildLabel={activeChildLabel} pendingApprovals={pendingApprovals} setPendingApprovals={setPendingApprovals} mqttClient={mqttClient} lowBattery={lowBattery} pendingFriendReqs={pendingFriendReqs} setPendingFriendReqs={setPendingFriendReqs} user={user} parentProfile={parentProfile} deviceContacts={deviceContacts} />}
+            {activeTab === 'monitor' && <MonitorView monitorMessages={monitorMessages} devices={devices} activeChildId={activeChildId} setActiveChildId={setActiveChildId} activeChildLabel={activeChildLabel} pendingApprovals={pendingApprovals} setPendingApprovals={setPendingApprovals} mqttClient={mqttClient} lowBattery={lowBattery} pendingFriendReqs={pendingFriendReqs} setPendingFriendReqs={setPendingFriendReqs} user={user} parentProfile={parentProfile} deviceContacts={deviceContacts} deviceFirmware={deviceFirmware} />}
             {activeTab === 'tutorials' && <div className="h-full overflow-y-auto pb-4"><TutorialsView /></div>}
             {activeTab === 'settings' && <div className="h-full overflow-y-auto pb-4">
                <SettingsView onContactMode={onContactMode} user={user} parentProfile={parentProfile} devices={devices} activeChildId={activeChildId} setActiveChildId={setActiveChildId} activeDevice={activeDevice} mqttClient={mqttClient} appId={appId} startAddDeviceFlow={() => setIsWizardActive(true)} childOnlineStatus={childOnlineStatus} deviceWifi={deviceWifi} deviceArcade={deviceArcade} deviceTypewriter={deviceTypewriter} deviceFirmware={deviceFirmware} deviceContacts={deviceContacts} devicePoints={devicePoints} deviceArcadeRules={deviceArcadeRules} deviceSeen={deviceSeen} deviceFinding={deviceFinding} setDeviceFinding={setDeviceFinding} findAsked={findAsked} setFindAsked={setFindAsked} />
@@ -3220,7 +3233,7 @@ return (
        // ---------- BETA FIRMWARE ----------
        const firmware = activeDevice ? deviceFirmware[activeDevice.id] : undefined;
        // What THIS Dot Dash says it holds, not what the fleet holds.
-       const contactLimit = contactLimitFor(activeDevice, deviceContacts);
+       const contactLimit = contactLimitFor(activeDevice, deviceContacts, deviceFirmware);
        const handleBetaUpdate = () => {
          if (!activeDevice || !mqttClient) return;
          const name = displayName(`${activeDevice.identity.name}${activeDevice.identity.pin}`);
@@ -3829,7 +3842,8 @@ return (
          const fId = newFriendId.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
          const current = friendsInOrder(activeDevice, parentProfile.virtualId);
          if (!current.includes(fId)) {
-             if (current.length >= contactLimit) return alert(`This Dot Dash holds ${contactLimit} friends. Remove one to add another.`);
+             if (contactLimit == null && current.length >= CONTACTS_FLOOR) return alert(CONTACTS_CHECKING);
+             if (contactLimit != null && current.length >= contactLimit) return alert(`This Dot Dash holds ${contactLimit} friends. Remove one to add another.`);
              await saveFriends([fId, ...current]);        // newest at the top
          }
          setNewFriendId('');
@@ -3884,7 +3898,8 @@ return (
 
        const handleAddPhone = async () => {
          const current = friendsInOrder(activeDevice, parentProfile.virtualId);
-         if (current.length >= contactLimit) return setPhoneForm(f => ({ ...f, error: `This Dot Dash holds ${contactLimit} friends. Remove one to add another.` }));
+         if (contactLimit == null && current.length >= CONTACTS_FLOOR) return setPhoneForm(f => ({ ...f, error: CONTACTS_CHECKING }));
+        if (contactLimit != null && current.length >= contactLimit) return setPhoneForm(f => ({ ...f, error: `This Dot Dash holds ${contactLimit} friends. Remove one to add another.` }));
          setPhoneForm(f => ({ ...f, busy: true, error: '' }));
          const r = await smsApi(user, 'POST', '', { deviceId: activeDevice.id, phone: phoneForm.phone, contactName: phoneForm.name });
          if (!r.ok) return setPhoneForm(f => ({ ...f, busy: false, error: smsError(r) }));
@@ -3929,7 +3944,8 @@ return (
 
        const handleAddLink = async () => {
          const current = friendsInOrder(activeDevice, parentProfile.virtualId);
-         if (current.length >= contactLimit) return setLinkForm(f => ({ ...f, error: `This Dot Dash holds ${contactLimit} friends. Remove one to add another.` }));
+         if (contactLimit == null && current.length >= CONTACTS_FLOOR) return setLinkForm(f => ({ ...f, error: CONTACTS_CHECKING }));
+        if (contactLimit != null && current.length >= contactLimit) return setLinkForm(f => ({ ...f, error: `This Dot Dash holds ${contactLimit} friends. Remove one to add another.` }));
          setLinkForm(f => ({ ...f, busy: true, error: '' }));
          const r = await smsApi(user, 'POST', '', { deviceId: activeDevice.id, contactName: linkForm.name, channel: 'web' });
          if (!r.ok) return setLinkForm(f => ({ ...f, busy: false, error: smsError(r) }));
@@ -5179,7 +5195,7 @@ return (
       );
     }
 
-    function MonitorView({ monitorMessages, devices, activeChildId, setActiveChildId, activeChildLabel, pendingApprovals = [], setPendingApprovals, mqttClient, lowBattery = {}, pendingFriendReqs = [], setPendingFriendReqs, user, parentProfile, deviceContacts = {} }) {
+    function MonitorView({ monitorMessages, devices, activeChildId, setActiveChildId, activeChildLabel, pendingApprovals = [], setPendingApprovals, mqttClient, lowBattery = {}, pendingFriendReqs = [], setPendingFriendReqs, user, parentProfile, deviceContacts = {}, deviceFirmware = {} }) {
       const activeMonitorMsgs = monitorMessages.filter(m => m.childMac === activeChildId && !isGameTraffic(m.type)).sort((a, b) => b.id - a.id);
 
       // Entries from the database carry the recipient's HASH -- that is what
@@ -5236,8 +5252,13 @@ return (
             // write and the device push.
             const current = friendsInOrder(dev, parentProfile?.virtualId);
             if (!current.includes(req.strangerId)) {
-              const limit = contactLimitFor(dev, deviceContacts);
-              if (current.length >= limit) {
+              const limit = contactLimitFor(dev, deviceContacts, deviceFirmware);
+              if (limit == null && current.length >= CONTACTS_FLOOR) {
+                // Left unanswered on purpose, so it can be approved once the device has reported.
+                alert(CONTACTS_CHECKING);
+                return;
+              }
+              if (limit != null && current.length >= limit) {
                 // Left unanswered on purpose, so it can be approved after a removal.
                 alert(`${displayName(`${dev.identity.name}${dev.identity.pin}`)} already has ${limit} friends, the most that Dot Dash holds. Remove one in Settings, then approve this request.`);
                 return;
