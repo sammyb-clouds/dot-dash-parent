@@ -1693,13 +1693,15 @@ import voiceWorkletSource from './voiceWorklet.js?raw';
               const parts = payload.split(',');
               if (parts[0] === 'FRIENDREQ' && parts.length >= 2) {
                 const strangerId = parts[1];
+                const nearby = parts[2] === 'NEARBY';
                 const dev = currentDevices.find(d => d.id === sourceChildMac);
                 const childLabel = dev ? `${dev.identity.name}${dev.identity.pin}` : 'A Dot Dash';
                 setPendingFriendReqs(prev => {
                   if (prev.some(r => r.childMac === sourceChildMac && r.strangerId === strangerId)) return prev;
-                  return [...prev, { strangerId, childMac: sourceChildMac, childHash: topicParts[2], childLabel, topic }];
+                  return [...prev, { strangerId, childMac: sourceChildMac, childHash: topicParts[2], childLabel, topic, nearby }];
                 });
-                notify('👋 New contact request', `${displayName(strangerId)} messaged ${displayName(childLabel)}. Add them to Friends?`);
+                if (nearby) notify('👋 Met in person', `${displayName(childLabel)} paired with ${displayName(strangerId)} in person. Add them to Friends?`);
+                else notify('👋 New contact request', `${displayName(strangerId)} messaged ${displayName(childLabel)}. Add them to Friends?`);
               }
               return; // do NOT auto-clear; cleared when the parent answers
             }
@@ -5251,6 +5253,11 @@ return (
         // Clear the retained request either way -- declining is an answer too,
         // and an unanswered slot would re-surface on the next app load.
         try { if (mqttClient) mqttClient.publish(req.topic, "", { retain: true }); } catch (e) {}
+        // A declined in-person pairing: tell the device to forget the nearby peer.
+        // req.childHash is already the hashed topic key (from the topic itself).
+        if (!accept && req.nearby) {
+          try { if (mqttClient) mqttClient.publish(`doorbell/cmd/${req.childHash}`, `CMD,NBFORGET,${req.strangerId}`, { qos: 1, retain: true }); } catch (e) {}
+        }
         setPendingFriendReqs(prev => prev.filter(r => !(r.childMac === req.childMac && r.strangerId === req.strangerId)));
       };
 
@@ -5294,12 +5301,18 @@ return (
                 <div key={req.childMac + req.strangerId} className="bg-card rounded-card p-4 border border-rule border-l-[3px] border-l-accent">
                   <div className="flex items-center space-x-2 mb-2 text-accent font-bold text-sm">
                     <UserPlus className="w-5 h-5" />
-                    <span>New contact request</span>
+                    <span>{req.nearby ? 'Met in person' : 'New contact request'}</span>
                   </div>
                   <p className="text-ink mb-3 leading-snug">
-                    <span className="font-device">{displayName(req.strangerId)}</span> sent a message to{' '}
-                    <span className="font-device">{displayName(req.childLabel)}</span>, but isn't on their
-                    friends list.
+                    {req.nearby ? (<>
+                      <span className="text-[13px] text-muted">Paired in person</span><br/>
+                      <span className="font-device">{displayName(req.childLabel)}</span> paired with{' '}
+                      <span className="font-device">{displayName(req.strangerId)}</span> in person.
+                    </>) : (<>
+                      <span className="font-device">{displayName(req.strangerId)}</span> sent a message to{' '}
+                      <span className="font-device">{displayName(req.childLabel)}</span>, but isn't on their
+                      friends list.
+                    </>)}
                     <br/>Add them to Friends?
                     <br/><span className="text-[13px] text-muted">Full ID: <span className="font-device">{req.strangerId}</span></span>
                   </p>
