@@ -35,29 +35,35 @@ import crypto from 'node:crypto';
 // ------------------------------------------------------------- the message
 // One campaign at a time lives here. A new campaign = a new CAMPAIGN name (so its
 // sent-log starts empty) and new copy. Earlier ones are in git history:
-//   warmup-2026-11  "Another way to get a Dot Dash is coming"  sent 2026-11-10/11, 234/0
-//   drop1-open      "Buy a Dot Dash pair: Registration is open" sent 2026-11-18, 260/0
+//   warmup-2026-11  "Another way to get a Dot Dash is coming"        sent 2026-11-10/11, 234/0
+//   drop1-open      "Buy a Dot Dash pair: Registration is open"      sent 2026-11-18, 260/0
+//   drop1-lastcall  "Dot Dash registration closes today at noon ET"  sent 2026-11-20, 259/1 (an @example.com)
 // The header logo is site/media/email-mark.png, served from dotdashdevice.com: the
 // 48-grid pixel mark at 3x, white ground (an email card is white in every client).
-const CAMPAIGN = 'drop1-lastcall';
-const SUBJECT = 'Dot Dash registration closes today at noon ET';
+//
+// store-open-2026-11: the store's first mail. "A few pairs", not a number, because the
+// count can drop while this is still going out; the store itself says Sold out when
+// they're gone. No Cyber Monday framing (Sam, 2026-11-29): the $80 isn't ending
+// Tuesday, so saying so would be false urgency.
+const CAMPAIGN = 'store-open-2026-11';
+const SUBJECT = 'A few Dot Dash pairs, now $80, first come first served';
 // The inbox's grey line under the subject. Without one, clients show the first
 // words of the body, which here would be "DOT DASH Hi,".
-const PREHEADER = 'Five pairs, drawn at random. Registering is free, and open to anyone in the world.';
+const PREHEADER = 'No drawing and no waiting. Buy one now, while they last.';
 const POSTAL = 'Dot Dash · 467 Van Buren St, Brooklyn, NY 11221';
-const DROP_URL = 'https://drop.dotdashdevice.com';
+const STORE_URL = 'https://dotdashdevice.com/store';
 
 const TEXT = `Hi,
 
-A short reminder: registration for the first Dot Dash drop closes today, Friday, at 12:00 pm ET.
+I have a few Dot Dash pairs available right now, for $80 instead of $100.
 
-Five pairs. Five names drawn at random. If you're drawn, you get a personal link and 24 hours to buy a pair for $100 plus shipping. Registering is free, commits you to nothing, and is open to anyone in the world.
+This time there's no drawing and no waiting. It's first come, first served: pick a pair, put in your address, and pay. When they're gone, they're gone.
 
-Register here: ${DROP_URL}
+Buy a pair: ${STORE_URL}
 
 A Dot Dash is a pair of small devices that send messages to each other in Morse code. Tap out HELLO on one, and it arrives on the other, anywhere there's Wi-Fi.
 
-Already registered? You're set, and there's nothing more to do. Everyone who registered gets a message this afternoon, drawn or not. It comes from drop@dotdashdevice.com, so check spam if you don't see it.
+It's one pair per person, $80 plus shipping, and we ship worldwide.
 
 Sam
 Dot Dash
@@ -84,13 +90,13 @@ const HTML = `<!doctype html>
 <span style="display:block;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:20px;line-height:1.2;letter-spacing:.04em">DOT DASH</span>
 </a>
 <p style="${P}">Hi,</p>
-<p style="${P}">A short reminder: registration for the first Dot Dash drop closes <strong>today, Friday, at 12:00&nbsp;pm ET</strong>.</p>
-<p style="${P}">Five pairs. Five names drawn at random. If you&rsquo;re drawn, you get a personal link and 24 hours to buy a pair for $100 plus shipping. Registering is free, commits you to nothing, and is open to <strong>anyone in the world</strong>.</p>
+<p style="${P}">I have a few Dot Dash pairs available right now, for <strong>$80</strong> instead of $100.</p>
+<p style="${P}">This time there&rsquo;s no drawing and no waiting. It&rsquo;s <strong>first come, first served</strong>: pick a pair, put in your address, and pay. When they&rsquo;re gone, they&rsquo;re gone.</p>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px"><tr><td style="border-radius:12px;background:#2563eb">
-<a href="${DROP_URL}" style="display:inline-block;padding:13px 20px 12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:15px;letter-spacing:.04em;color:#ffffff;text-decoration:none;text-transform:uppercase">Register free</a>
+<a href="${STORE_URL}" style="display:inline-block;padding:13px 20px 12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:15px;letter-spacing:.04em;color:#ffffff;text-decoration:none;text-transform:uppercase">Buy a pair</a>
 </td></tr></table>
 <p style="${P}">A Dot Dash is a pair of small devices that send messages to each other in Morse code. Tap out HELLO on one, and it arrives on the other, anywhere there&rsquo;s Wi-Fi.</p>
-<p style="${P}">Already registered? You&rsquo;re set, and there&rsquo;s nothing more to do. Everyone who registered gets a message this afternoon, drawn or not. It comes from <strong>drop@dotdashdevice.com</strong>, so check spam if you don&rsquo;t see it.</p>
+<p style="${P}">It&rsquo;s one pair per person, $80 plus shipping, and we ship worldwide.</p>
 <p style="margin:0">Sam<br>Dot Dash</p>
 </td></tr>
 <tr><td style="padding:0 24px 20px;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#55514b;border-top:1px solid #ece8e1">
