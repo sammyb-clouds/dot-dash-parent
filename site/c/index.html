@@ -266,6 +266,25 @@
   .recbar .note { flex-basis:100%; order:9; }
   .recbar .btn { width:auto; padding:9px 14px; }
   .recbar .vn { color:var(--accent); }
+  /* The recorder panel: opened by the mic, so nothing records until the big
+     button is tapped, and the countdown is the biggest thing on it. */
+  .recpanel { flex-basis:100%; display:flex; flex-direction:column; align-items:center; text-align:center; gap:6px; background:var(--card); border:1px solid var(--rule); border-radius:var(--r-card); padding:16px; color:var(--ink); }
+  .recbig { width:84px; height:84px; border-radius:50%; border:0; background:var(--alert); color:var(--alert-ink); display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; margin:4px 0; }
+  .recbig svg { width:36px; height:36px; }
+  .recbig:disabled { opacity:.6; cursor:default; }
+  .reclabel { font-weight:700; font-size:17px; }
+  .rechint { font-size:15px; color:var(--muted); }
+  .recnum { font-size:64px; line-height:1; font-weight:700; font-variant-numeric:tabular-nums; color:var(--alert); }
+  .recprog { width:100%; max-width:280px; height:8px; border-radius:4px; background:var(--rule); overflow:hidden; }
+  .recprog i { display:block; height:100%; width:0; background:var(--alert); }
+  .recpanel .btn.ghost { width:auto; padding:9px 18px; margin-top:4px; }
+  .recplay { font-size:20px; color:var(--accent); padding:6px 12px; min-height:48px; }
+  .recplay svg { width:28px; height:28px; }
+  .recacts { display:flex; gap:8px; width:100%; margin-top:6px; }
+  .recacts .btn { flex:1; width:auto; margin:0; padding:12px; }
+  .recpulse { animation:recpulse 1.2s ease-in-out infinite; }
+  @keyframes recpulse { 50% { box-shadow:0 0 0 10px color-mix(in srgb, var(--alert) 25%, transparent); } }
+  @media (prefers-reduced-motion: reduce) { .recpulse { animation:none; } }
   .spin { animation:spin 1s linear infinite; }
   @keyframes spin { to { transform:rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .spin { animation:none; } }
@@ -744,7 +763,7 @@
   function markRead(c) { if (c && c.lastAt && c.readAt !== c.lastAt) upsert({ token: c.token, readAt: c.lastAt }); }
 
   function renderChat(c) {
-    lastShown = 0; shownKeys = {};
+    lastShown = 0; shownKeys = {}; recPanelOpen = false;
     document.title = (c.displayName || 'Dot Dash') + ' · Dot Dash';
     var many = chats.filter(function (x) { return x.claim; }).length > 1;
     show('<header>' + (many ? '<button class="hbtn back" id="back" aria-label="All chats">‹</button>' : '') +
@@ -771,7 +790,10 @@
     };
     box.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) { e.preventDefault(); sendMsg(); } };
     document.getElementById('send').onclick = sendMsg;
-    document.getElementById('mic').onclick = function () { if (rec && rec.phase !== 'recorded') stopRec(); else if (!rec) startRec(); };
+    document.getElementById('mic').onclick = function () {
+      if (rec && rec.phase !== 'recorded') stopRec();
+      else if (!rec) { if (recPanelOpen) closeRecPanel(); else openRecPanel(); }
+    };
     showMic(c);
     document.getElementById('leave').onclick = function () {
       if (!confirm('Leave this chat? ' + c.displayName + ' won\'t be able to message you, and this link will stop working.')) return;
@@ -946,9 +968,33 @@
     });
   }
 
-  // ---- Recording: tap to start, tap to stop (not hold: a first tap may open
-  // the browser's microphone prompt, which a held finger cannot answer). Then
-  // listen, delete or send.
+  // ---- Recording: the mic opens a recorder panel; its big red button starts,
+  // and taps again to stop (not hold: a first tap may open the browser's
+  // microphone prompt, which a held finger cannot answer). A large countdown
+  // shows the seconds left. Then listen, delete or send.
+  var recPanelOpen = false;
+  function openRecPanel(note) {
+    recPanelOpen = true; micState(false);
+    var b = recbar('<div class="recpanel">' +
+      (note ? '<div class="rechint">' + esc(note) + '</div>' : '') +
+      '<button class="recbig" id="recgo" aria-label="Start recording">' + ICON.mic + '</button>' +
+      '<div class="reclabel">Tap to record</div>' +
+      '<div class="rechint">Up to ' + VN_MAX + ' seconds</div>' +
+      '<button class="btn ghost" id="reccancel">Cancel</button></div>');
+    if (!b) return;
+    document.getElementById('recgo').onclick = startRec;
+    document.getElementById('reccancel').onclick = closeRecPanel;
+  }
+  function closeRecPanel() { recPanelOpen = false; recbar(''); micState(false); }
+  function drawRecording(starting) {
+    var b = recbar('<div class="recpanel">' +
+      '<div class="recnum" id="recnum" aria-live="off">' + VN_MAX + '</div>' +
+      '<div class="rechint" id="recleft">' + (starting ? 'Starting the microphone…' : 'seconds left') + '</div>' +
+      '<div class="recprog"><i id="recprog"></i></div>' +
+      '<button class="recbig' + (starting ? '' : ' recpulse') + '" id="recstop" aria-label="Stop recording"' + (starting ? ' disabled' : '') + '>' + (starting ? ICON.spin : ICON.stop) + '</button>' +
+      '<div class="reclabel">' + (starting ? 'Getting ready' : 'Recording · tap to stop') + '</div></div>');
+    if (b && !starting) document.getElementById('recstop').onclick = stopRec;
+  }
   function showMic(c) {
     var m = document.getElementById('mic');
     if (m) m.hidden = !(c && c.voice);
@@ -994,16 +1040,16 @@
     releaseRec(r);
     if (r.preview && !r.kept) URL.revokeObjectURL(r.preview);
     if (vnNow && vnNow.id === 'draft') vnNow.stop();
-    micState(false); recbar('');
+    recPanelOpen = false; micState(false); recbar('');
   }
   function startRec() {
     var AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { recbar('<span class="grow">This browser can\'t record voice notes.</span>'); return; }
+    if (!AC || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { recPanelOpen = false; recbar('<span class="grow">This browser can\'t record voice notes.</span>'); return; }
     if (vnNow) vnNow.stop();
     var ctx = new AC();   // inside the tap, or iOS keeps it suspended
     try { ctx.resume(); } catch (e) {}
     var r = rec = { phase: 'starting', ctx: ctx, chunks: [], total: 0, rs: resampler(ctx.sampleRate), hp: highPass() };
-    micState(true); recbar('<span class="grow">Starting the microphone…</span>');
+    recPanelOpen = false; micState(true); drawRecording(true);
     navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function (stream) {
       r.stream = stream;
       if (rec !== r) return releaseRec(r);
@@ -1019,16 +1065,23 @@
       };
       r.src.connect(r.node); r.node.connect(r.sink); r.sink.connect(ctx.destination);
       r.phase = 'recording'; r.t0 = Date.now();
+      drawRecording(false);
+      // Only the number and the bar change, so the stop button is never
+      // rebuilt under a finger that is about to tap it.
       var tickRec = function () {
-        var left = Math.max(0, VN_MAX - Math.floor((Date.now() - r.t0) / 1000));
-        recbar('<span class="grow"><b>Recording</b> · ' + left + 's left. Tap the red button to stop.</span>');
-        if (Date.now() - r.t0 > (VN_MAX + 1) * 1000) stopRec();   // in case the audio stalls
+        if (rec !== r || r.phase !== 'recording') return;
+        var el = Date.now() - r.t0, left = Math.max(0, Math.ceil(VN_MAX - el / 1000));
+        var num = document.getElementById('recnum'), bar = document.getElementById('recprog'), lbl = document.getElementById('recleft');
+        if (num) num.textContent = left;
+        if (lbl) lbl.textContent = left === 1 ? 'second left' : 'seconds left';
+        if (bar) bar.style.width = Math.min(100, el / (VN_MAX * 10)) + '%';
+        if (el > (VN_MAX + 1) * 1000) stopRec();   // in case the audio stalls
       };
       tickRec(); r.timer = setInterval(tickRec, 250);
     }, function () {
       if (rec !== r) return;
       releaseRec(r); rec = null; micState(false);
-      recbar('<span class="grow">Microphone access is needed to record. Allow it in your browser settings and try again.</span>');
+      openRecPanel('Microphone access is needed to record. Allow it in your browser settings and try again.');
     });
   }
   function stopRec() {
@@ -1038,7 +1091,7 @@
     releaseRec(r); micState(false);
     var n = Math.min(r.total, VN_MAX * RATE), pcm = new Float32Array(n), o = 0;
     r.chunks.forEach(function (ch) { var k = Math.min(ch.length, n - o); if (k > 0) { pcm.set(ch.subarray(0, k), o); o += k; } });
-    if (!wasRecording || n < VN_MIN * RATE) { rec = null; recbar('<span class="grow">Too short. Tap the microphone, talk, then tap it again.</span>'); return; }
+    if (!wasRecording || n < VN_MIN * RATE) { rec = null; openRecPanel('Too short. Tap record, talk, then tap stop.'); return; }
     // The walkie's speaker path wants the quiet level the walkie itself sends
     // (main.jsx: peak 0.12, gain up to 8); the preview here is played loud.
     var wire = scaled(pcm, 0.12, 8), bytes = new ArrayBuffer(n * 2), dv = new DataView(bytes), i;
@@ -1047,8 +1100,10 @@
     drawRecorded(r);
   }
   function drawRecorded(r, note) {
-    var b = recbar('<button class="vn" id="rplay"></button><span class="grow"></span>' + (note ? '<span class="note">' + esc(note) + '</span>' : '') +
-      '<button class="btn ghost" id="rdel">Delete</button><button class="btn" id="rsend">Send voice note</button>');
+    var b = recbar('<div class="recpanel"><div class="reclabel">Your voice note</div>' +
+      '<button class="vn recplay" id="rplay"></button>' +
+      (note ? '<div class="rechint">' + esc(note) + '</div>' : '') +
+      '<div class="recacts"><button class="btn ghost" id="rdel">Delete</button><button class="btn" id="rsend">Send voice note</button></div></div>');
     if (!b) return;
     var play = document.getElementById('rplay');
     var paint = function (phase) { play.innerHTML = (phase === 'playing' ? ICON.stop : ICON.play) + '<span>' + fmtDur(r.dur) + '</span>'; play.setAttribute('aria-label', phase === 'playing' ? 'Stop' : 'Listen before sending'); };
