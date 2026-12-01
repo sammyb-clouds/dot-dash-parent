@@ -296,8 +296,8 @@
   /* ---- Store banner (2026-12-01). Reuses the drop banner's strip. It starts
      hidden and only the store's own answer shows it: /store/api/stock (the
      drop app, same origin via nginx) lists the items on sale with how many can
-     be bought right now. Nothing on sale, or no answer, means no banner, so
-     the page can't advertise a store that's closed. Polled while the tab is
+     be bought right now. Nothing on sale, none left to buy, or no answer
+     means no banner, so the page never advertises a pair it can't sell. Polled while the tab is
      visible, so the count moves as pairs sell. */
 
   @media (prefers-reduced-motion: reduce) {
@@ -307,7 +307,7 @@
 </head>
 <body>
 <a class="skip" href="#what">Skip to what a Dot Dash is</a>
-<a class="drop-banner" id="store-banner" href="/store" hidden><b id="sb-head">The Dot Dash store is open.</b> <em id="sb-body"></em> <span id="sb-go">Buy a pair&nbsp;&rarr;</span></a>
+<a class="drop-banner" id="store-banner" href="/store" hidden><b>The Dot Dash store is open.</b> <em id="sb-body"></em> <span>Buy a pair&nbsp;&rarr;</span></a>
 <main>
   <div class="hero">
     <svg class="logo" viewBox="0 0 48 48" role="img" aria-label="Dot Dash"
@@ -497,24 +497,15 @@
   // ---- Store banner: the live count of pairs in the store (see the CSS note).
   var sb = document.getElementById('store-banner');
   if (sb && window.fetch) {
-    var sbHead = document.getElementById('sb-head');
     var sbBody = document.getElementById('sb-body');
-    var sbGo = document.getElementById('sb-go');
     var sbPaint = function (d) {
       if (!d || !d.ok || !d.items) return;          // no answer: keep what's shown
-      if (!d.items.length) { sb.hidden = true; return; }  // nothing on sale
       var n = 0;
       d.items.forEach(function (i) { n += i.available || 0; });
-      if (n > 0) {
-        sbHead.textContent = 'The Dot Dash store is open.';
-        sbBody.textContent = n + (n === 1 ? ' pair' : ' pairs') + ' available, first come, first served.';
-        sbGo.innerHTML = 'Buy a pair&nbsp;&rarr;';
-      } else {
-        // Holds that lapse unpaid come back, hence "for now".
-        sbHead.textContent = 'The Dot Dash store is sold out for now.';
-        sbBody.textContent = '';
-        sbGo.innerHTML = 'See the store&nbsp;&rarr;';
-      }
+      // Nothing on sale, or nothing left to buy: no banner (Sam, 2026-12-01).
+      // A hold that lapses unpaid puts a pair back, and the next poll shows it again.
+      if (n <= 0) { sb.hidden = true; return; }
+      sbBody.textContent = n + (n === 1 ? ' pair' : ' pairs') + ' available, first come, first served.';
       sb.hidden = false;
     };
     var sbPoll = function () {
