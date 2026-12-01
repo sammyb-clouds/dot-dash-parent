@@ -290,6 +290,15 @@
   .drop-banner span { text-decoration:underline; text-underline-offset:3px; white-space:nowrap; }
   .drop-banner:hover span { text-decoration-thickness:2px; }
   .drop-banner:focus-visible { outline:3px solid var(--ink); outline-offset:-3px; }
+  .drop-banner[hidden] { display:none; }  /* the class's display:block would beat the attribute */
+  .drop-banner em { font-style:normal; }
+
+  /* ---- Store banner (2026-12-01). Reuses the drop banner's strip. It starts
+     hidden and only the store's own answer shows it: /store/api/stock (the
+     drop app, same origin via nginx) lists the items on sale with how many can
+     be bought right now. Nothing on sale, or no answer, means no banner, so
+     the page can't advertise a store that's closed. Polled while the tab is
+     visible, so the count moves as pairs sell. */
 
   @media (prefers-reduced-motion: reduce) {
     * { animation:none !important; transition:none !important; }
@@ -298,6 +307,7 @@
 </head>
 <body>
 <a class="skip" href="#what">Skip to what a Dot Dash is</a>
+<a class="drop-banner" id="store-banner" href="/store" hidden><b id="sb-head">The Dot Dash store is open.</b> <em id="sb-body"></em> <span id="sb-go">Buy a pair&nbsp;&rarr;</span></a>
 <main>
   <div class="hero">
     <svg class="logo" viewBox="0 0 48 48" role="img" aria-label="Dot Dash"
@@ -481,6 +491,40 @@
         })
         .catch(function () { btn.disabled = false; show('Something went wrong. Please try again shortly.', true); });
     });
+  }
+
+
+  // ---- Store banner: the live count of pairs in the store (see the CSS note).
+  var sb = document.getElementById('store-banner');
+  if (sb && window.fetch) {
+    var sbHead = document.getElementById('sb-head');
+    var sbBody = document.getElementById('sb-body');
+    var sbGo = document.getElementById('sb-go');
+    var sbPaint = function (d) {
+      if (!d || !d.ok || !d.items) return;          // no answer: keep what's shown
+      if (!d.items.length) { sb.hidden = true; return; }  // nothing on sale
+      var n = 0;
+      d.items.forEach(function (i) { n += i.available || 0; });
+      if (n > 0) {
+        sbHead.textContent = 'The Dot Dash store is open.';
+        sbBody.textContent = n + (n === 1 ? ' pair' : ' pairs') + ' available, first come, first served.';
+        sbGo.innerHTML = 'Buy a pair&nbsp;&rarr;';
+      } else {
+        // Holds that lapse unpaid come back, hence "for now".
+        sbHead.textContent = 'The Dot Dash store is sold out for now.';
+        sbBody.textContent = '';
+        sbGo.innerHTML = 'See the store&nbsp;&rarr;';
+      }
+      sb.hidden = false;
+    };
+    var sbPoll = function () {
+      if (document.visibilityState === 'hidden') return;
+      fetch('/store/api/stock', { cache: 'no-store', headers: { Accept: 'application/json' } })
+        .then(function (r) { return r.json(); }).then(sbPaint).catch(function () {});
+    };
+    sbPoll();
+    setInterval(sbPoll, 15000);
+    document.addEventListener('visibilitychange', sbPoll);
   }
 
 })();
