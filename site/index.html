@@ -495,10 +495,16 @@
 
 
   // ---- Store banner: the live count of pairs in the store (see the CSS note).
+  // The $80-until-Friday sale ends Fri 2026-12-04 at midnight ET, and the banner goes
+  // with it (Sam, 2026-12-03). The end is a fixed instant in UTC, so a viewer's time
+  // zone can't extend it, and a tab left open overnight drops it at the next poll.
+  // When this date is past, the markup and this block can come out of the page.
+  var SALE_END = Date.parse('2026-12-05T05:00:00Z');
   var sb = document.getElementById('store-banner');
-  if (sb && window.fetch) {
+  if (sb && window.fetch && Date.now() < SALE_END) {
     var sbBody = document.getElementById('sb-body');
     var sbPaint = function (d) {
+      if (Date.now() >= SALE_END) { sb.hidden = true; return; }
       if (!d || !d.ok || !d.items) return;          // no answer: keep what's shown
       var n = 0;
       d.items.forEach(function (i) { n += i.available || 0; });
