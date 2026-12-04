@@ -66,6 +66,23 @@ import voiceWorkletSource from './voiceWorklet.js?raw';
     const isInstalledWebApp = () =>
       window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
 
+    // Remembered web choice (2026-12-04). Someone who picks "Someone invited me
+    // to chat" in the Home Screen web app lands on the chat page; without this,
+    // every later open started at the chooser again. The choice is remembered
+    // here and an installed web app goes straight back to the chat. "I have a
+    // Dot Dash" forgets it, and so does ?welcome (the chat page's way back), so
+    // nobody is shut out of the account side. Web only: the iOS app has its own
+    // contact mode. A plain browser tab is left alone.
+    const WEB_ENTRY_KEY = 'dotdash-web-entry';
+    const CHAT_PAGE_URL = 'https://dotdashdevice.com/c/';
+    const rememberWebEntry = (v) => { try { v ? localStorage.setItem(WEB_ENTRY_KEY, v) : localStorage.removeItem(WEB_ENTRY_KEY); } catch {} };
+    (() => {
+      if (isNativeApp()) return;
+      if (new URLSearchParams(location.search).has('welcome')) { rememberWebEntry(null); return; }
+      let v = null; try { v = localStorage.getItem(WEB_ENTRY_KEY); } catch {}
+      if (v === 'chat' && isInstalledWebApp()) location.replace(CHAT_PAGE_URL);
+    })();
+
     const app = initializeApp(firebaseConfig);
 
     // Firebase Auth's default storage NEVER SETTLES under capacitor://localhost:
@@ -2319,14 +2336,14 @@ import voiceWorkletSource from './voiceWorklet.js?raw';
               <p className="text-muted mt-2">How will you use the app?</p>
             </div>
             <div className="w-full max-w-sm space-y-4">
-              <button onClick={() => setView('LANDING')} className="w-full bg-accent text-accent-ink font-bold py-5 px-5 rounded-control active:opacity-90 transition-colors text-left">
+              <button onClick={() => { rememberWebEntry(null); setView('LANDING'); }} className="w-full bg-accent text-accent-ink font-bold py-5 px-5 rounded-control active:opacity-90 transition-colors text-left">
                 <span className="block text-lg">I have a Dot Dash</span>
                 <span className="block text-sm font-normal text-accent-ink mt-1">Set it up, or sign in to manage it.</span>
               </button>
               {/* In the iOS app this is contact mode; on the web, the chat page. */}
               {onContactMode
                 ? <button onClick={onContactMode} className={chatClass}>{chatChoice}</button>
-                : <a href="https://dotdashdevice.com/c/" className={chatClass}>{chatChoice}</a>}
+                : <a href={CHAT_PAGE_URL} onClick={() => rememberWebEntry('chat')} className={chatClass}>{chatChoice}</a>}
             </div>
           </div>
         );

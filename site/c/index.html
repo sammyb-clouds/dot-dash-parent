@@ -385,7 +385,9 @@
       '<div><b>You can leave whenever you like.</b> Nothing more reaches this device after that.</div>' +
       '</div>';
   }
-  function legal() { return '<div class="links"><a href="/privacy.html">Privacy</a>·<a href="/terms.html">Terms</a></div>'; }
+  // "Have a Dot Dash?" is the way back for someone whose installed web app now
+  // opens straight here (the app remembers the chat choice; ?welcome forgets it).
+  function legal() { return '<div class="links"><a href="https://app.dotdashdevice.com/?welcome=1">Have a Dot Dash?</a>·<a href="/privacy.html">Privacy</a>·<a href="/terms.html">Terms</a></div>'; }
   function linkUrl(token) { return location.origin + '/c/' + token; }
 
   // The iOS app, offered to someone who was sent a link and is reading this on
