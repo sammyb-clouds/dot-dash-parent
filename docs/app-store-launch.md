@@ -13,7 +13,7 @@ unreleased.
 Already done for you (2026-12-04):
 
 - the "Download on the App Store" badge is off both public pages until there is
-  a real listing (parent `ios-port`, not yet deployed — see step 12)
+  a real listing (deployed 2026-12-04 to the app, test.html and the chat page)
 - `ios-port` merged into `main`
 - demo device checked: running, online, walkie mode on
 - privacy policy, terms and FAQ URLs checked live
@@ -213,10 +213,8 @@ Send Claude the App Store link. It goes into `APP_STORE_URL` in two files
 straight to the listing, and the TestFlight steps are skipped. That is two web
 deploys (the app and the chat page), done when you say.
 
-Until then, those two files already show a plain **"Get the iOS app"** button
-instead of Apple's badge (committed, **not deployed**). Deploy them **before
-step 9** if you want the live pages clean while the reviewer looks — Claude can
-do that on your word.
+Until then, both pages show a plain **"Get the iOS app"** button instead of
+Apple's badge (live since 2026-12-04).
 
 Keep TestFlight going for beta builds; it runs alongside the store version.
 Keep `dotdash-demo` running through review and after.
