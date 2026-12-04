@@ -44,6 +44,28 @@ import voiceWorkletSource from './voiceWorklet.js?raw';
       return !!(cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform());
     };
 
+    // Android one-tap install (2026-12-04). Chrome, Samsung Internet and Edge
+    // fire beforeinstallprompt once the page qualifies as installable (manifest
+    // with name, icons and start_url). Caught here at load, before React
+    // mounts, because the event can fire before any component exists; held so
+    // the landing page's button can show the browser's own install sheet.
+    // iOS never fires it -- that is what the TestFlight steps are for.
+    let installPromptEvent = null;
+    const INSTALL_CHANGED = 'dotdash-install-changed';
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();               // no mini-infobar: the page offers it
+      installPromptEvent = e;
+      window.dispatchEvent(new Event(INSTALL_CHANGED));
+    });
+    window.addEventListener('appinstalled', () => {
+      installPromptEvent = null;
+      window.dispatchEvent(new Event(INSTALL_CHANGED));
+    });
+    const isAndroid = () => /Android/i.test(navigator.userAgent);
+    // Already opened from the Home Screen: offering to install is noise.
+    const isInstalledWebApp = () =>
+      window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
     const app = initializeApp(firebaseConfig);
 
     // Firebase Auth's default storage NEVER SETTLES under capacitor://localhost:
@@ -514,9 +536,51 @@ import voiceWorkletSource from './voiceWorklet.js?raw';
     //
     // Hidden inside the native app, where offering to install the app you are
     // already in reads as a bug.
+    // On Android the iPhone offer is replaced by Add to Home Screen: one tap
+    // where the browser supports the install prompt, otherwise the menu steps.
+    const GetAndroidApp = ({ className = '' }) => {
+      const [canPrompt, setCanPrompt] = useState(!!installPromptEvent);
+      const [done, setDone] = useState(false);
+      useEffect(() => {
+        const sync = () => setCanPrompt(!!installPromptEvent);
+        window.addEventListener(INSTALL_CHANGED, sync);
+        return () => window.removeEventListener(INSTALL_CHANGED, sync);
+      }, []);
+      const install = async () => {
+        const e = installPromptEvent;
+        if (!e) return;
+        installPromptEvent = null;        // a prompt can only be used once
+        setCanPrompt(false);
+        e.prompt();
+        try {
+          const { outcome } = await e.userChoice;
+          if (outcome === 'accepted') setDone(true);
+        } catch {}
+      };
+      return (
+        <div className={`w-full max-w-sm ${className}`}>
+          <p className="text-sm text-muted mb-3">On Android?</p>
+          {done ? (
+            <p className="text-ink font-bold">Added. Open Dot Dash from your Home Screen.</p>
+          ) : canPrompt ? (
+            <button onClick={install}
+              className="w-full border-2 border-ink text-ink font-bold py-4 rounded-control active:opacity-70 transition-opacity">
+              Add to Home Screen
+            </button>
+          ) : (
+            <p className="text-ink">In your browser's menu, tap <span className="font-bold">Add to Home screen</span> or <span className="font-bold">Install app</span>.</p>
+          )}
+        </div>
+      );
+    };
+
     const GetIosApp = ({ className = '' }) => {
       const [open, setOpen] = useState(false);
       if (isNativeApp()) return null;
+      // Android: the install offer, unless it is already open as an installed
+      // app. iPhone behaviour is unchanged (a Home Screen web app still gets
+      // the offer of the real app).
+      if (isAndroid()) return isInstalledWebApp() ? null : <GetAndroidApp className={className} />;
       if (open) return (
         <div className="fixed inset-0 z-50 bg-ground overflow-y-auto">
           <div className="flex flex-col items-center min-h-full p-6 text-center">
