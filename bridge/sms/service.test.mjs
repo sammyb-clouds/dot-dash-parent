@@ -665,3 +665,18 @@ test('web link voice notes are off without VOICE_TOKEN_SECRET', async () => {
     assert.equal((await t.chat('GET', 'history', { auth })).body.messages.length, 0);
   } finally { t.close(); }
 });
+
+test('web link: an 11th friend is accepted (devices hold 20), a 21st is refused', async () => {
+  const t = await setup();
+  try {
+    const ten = Array.from({ length: 10 }, (_, i) => `PAL${i}0101`);
+    await t.addDevice('u1', 'MAC1', MAYA, ten);
+    const ok = await t.api('POST', '/sms/contacts', { body: { deviceId: 'MAC1', contactName: 'Mom', channel: 'web' } });
+    assert.equal(ok.status, 201);
+    const twenty = Array.from({ length: 20 }, (_, i) => `PAL${i}0101`);
+    await t.db.doc('artifacts/dd/users/u1/devices/MAC1').update({ friends: twenty });
+    const full = await t.api('POST', '/sms/contacts', { body: { deviceId: 'MAC1', contactName: 'Dad', channel: 'web' } });
+    assert.equal(full.status, 409);
+    assert.equal(full.body.status, 'friends-full');
+  } finally { t.close(); }
+});

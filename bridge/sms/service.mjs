@@ -13,7 +13,12 @@ import { makeStore, StoreError } from './store.mjs';
 import { OPTED_OUT, BAD_NUMBER } from './twilio.mjs';
 
 const HOUR = 3600e3, DAY = 24 * HOUR;
-const MAX_FRIENDS = 10;                     // the firmware's friendList[10]; main.jsx MAX_FRIENDS
+// The most friends ANY firmware holds (MAX_FRIENDS in Globals.h, 20 since
+// 2026-11-01; older firmware holds 10). This is only a backstop: the app checks
+// each device's own reported capacity (its CONTACTS marker) before calling, and
+// this process cannot read that marker. It was 10 until 2026-12-04, which
+// refused an 11th link contact on devices that hold 20.
+const MAX_FRIENDS = 20;
 const PENDING_TTL_MS = 14 * DAY;            // a link nobody ever opens is deleted
 // Never two SMS notifications for one chat closer than this. One per unread
 // stretch is the real limit; this only absorbs a burst of quick sends.
