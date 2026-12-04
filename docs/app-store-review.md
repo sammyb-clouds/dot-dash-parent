@@ -1,7 +1,7 @@
 # App Store / TestFlight review prep
 
-Companion to `demo/README.md`, which holds the demo account and the review
-notes copy.
+Companion to `demo/README.md`, which holds the demo account. The launch itself,
+step by step with every piece of copy, is `docs/app-store-launch.md`.
 
 ## 1. Privacy nutrition labels
 

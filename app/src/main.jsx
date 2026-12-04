@@ -179,6 +179,12 @@ import voiceWorkletSource from './voiceWorklet.js?raw';
     // Replace both of these with the App Store listing once the app ships.
     const TESTFLIGHT_JOIN_URL = 'https://testflight.apple.com/join/NxFDSV39';
     const TESTFLIGHT_APP_NAME = 'TestFlight';
+    // The App Store listing (the unlisted link from App Store Connect ->
+    // Pricing and Availability). Empty until Apple approves the app. While it is
+    // empty, "Get the iOS app" is a plain button that leads to the TestFlight
+    // steps: Apple reserves its "Download on the App Store" badge for apps that
+    // are actually listed. Set it and the badge returns, linking straight out.
+    const APP_STORE_URL = '';
 
     const PUSH_ID_KEY = 'dotdash_push_token_id';
     const PUSH_MINT_KEY = 'dotdash_push_minted';
@@ -540,12 +546,21 @@ import voiceWorkletSource from './voiceWorklet.js?raw';
           </div>
         </div>
       );
+      if (APP_STORE_URL) return (
+        <div className={`w-full max-w-sm ${className}`}>
+          <p className="text-sm text-muted mb-3">On an iPhone?</p>
+          <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" aria-label="Download on the App Store"
+            className="inline-block rounded-control active:opacity-70 transition-opacity">
+            <AppStoreBadge className="h-14 w-auto" />
+          </a>
+        </div>
+      );
       return (
         <div className={`w-full max-w-sm ${className}`}>
           <p className="text-sm text-muted mb-3">On an iPhone?</p>
-          <button onClick={() => setOpen(true)} aria-label="Get the iOS app"
-            className="inline-block rounded-control active:opacity-70 transition-opacity">
-            <AppStoreBadge className="h-14 w-auto" />
+          <button onClick={() => setOpen(true)}
+            className="w-full border-2 border-ink text-ink font-bold py-4 rounded-control active:opacity-70 transition-opacity">
+            Get the iOS app
           </button>
         </div>
       );

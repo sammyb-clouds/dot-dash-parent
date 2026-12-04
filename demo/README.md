@@ -103,6 +103,10 @@ collection and anyone can send a friend request to it.
 
 ## Full App Store launch copy (NOT used during TestFlight)
 
+**Superseded 2026-12-04 by `docs/app-store-launch.md`**, which holds the final
+launch copy (revised promotional text and review notes for an unlisted launch)
+and the step-by-step order. The text below is kept for history only.
+
 Written 2026-11-20 for the public App Store listing. **Sam's call: during the
 TestFlight stage this is left out** and the copy above stays in use. Paste
 these in only when the app goes to the full App Store. It follows the copy
