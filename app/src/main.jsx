@@ -218,12 +218,11 @@ import voiceWorkletSource from './voiceWorklet.js?raw';
     // Replace both of these with the App Store listing once the app ships.
     const TESTFLIGHT_JOIN_URL = 'https://testflight.apple.com/join/NxFDSV39';
     const TESTFLIGHT_APP_NAME = 'TestFlight';
-    // The App Store listing (the unlisted link from App Store Connect ->
-    // Pricing and Availability). Empty until Apple approves the app. While it is
-    // empty, "Get the iOS app" is a plain button that leads to the TestFlight
+    // The App Store listing: public, released 2026-12-05. If it is ever
+    // emptied, "Get the iOS app" is a plain button that leads to the TestFlight
     // steps: Apple reserves its "Download on the App Store" badge for apps that
     // are actually listed. Set it and the badge returns, linking straight out.
-    const APP_STORE_URL = '';
+    const APP_STORE_URL = 'https://apps.apple.com/us/app/dot-dash-parent/id6811446726';
 
     const PUSH_ID_KEY = 'dotdash_push_token_id';
     const PUSH_MINT_KEY = 'dotdash_push_minted';
