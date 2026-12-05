@@ -29,8 +29,8 @@
   Someone with the Dot Dash app installed never sees this page: the link opens
   the app's Connect mode, which uses app notifications instead.
 
-  One page holds every chat this device has connected (an inbox when there is
-  more than one). On iPhone, a Home Screen web app has its own storage,
+  One page holds every chat this device has connected; with more than one, a
+  row of tabs above the open chat switches between them, as in the app. On iPhone, a Home Screen web app has its own storage,
   separate from Safari's, and links always open in Safari -- so a second link
   reaches an existing Home Screen app by "Copy link" in Safari and "Add a chat"
   in the app.
@@ -236,6 +236,16 @@
   .chatrow .name { font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .chatrow .last { color:var(--muted); font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .chatrow .time { color:var(--muted); font-size:13px; flex-shrink:0; }
+  /* Contact tabs: the same pill row as the app's Chat screen, so a second
+     chat is always in view rather than behind a back arrow. Order is the
+     order the chats were connected, so tabs never jump when a message lands. */
+  .tabs { display:flex; gap:8px; overflow-x:auto; padding:10px 0; border-bottom:1px solid var(--rule); scrollbar-width:none; }
+  .tabs::-webkit-scrollbar { display:none; }
+  .tab { flex-shrink:0; min-height:44px; display:flex; align-items:center; gap:8px; padding:10px 16px; border-radius:999px; border:1px solid var(--rule); background:var(--card); color:var(--ink); cursor:pointer;
+         font:400 14px/1 "Departure Mono",ui-monospace,"SF Mono",Menlo,monospace; text-transform:uppercase; }
+  .tab[aria-current] { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+  .tab.gone { color:var(--muted); }
+  header.withtabs { border-bottom:0; padding-bottom:0; }
   /* Unread. Colour is a second channel only -- the aria-label is the first. */
   .dot { width:10px; height:10px; border-radius:50%; background:var(--alert); flex-shrink:0; }
 
@@ -504,7 +514,9 @@
   function home() {
     var l = chats.filter(function (c) { return c.claim; });
     if (!l.length) return screenNoLink();
-    if (l.length === 1 && !l[0].ended) return openChat(l[0].token);
+    // Straight into a chat, as the app does; the tab row reaches the others.
+    var open = live().sort(function (a, b) { return (b.lastAt || 0) - (a.lastAt || 0); });
+    if (open.length) return openChat(open[0].token);
     inbox();
   }
 
@@ -745,6 +757,7 @@
       // A chat connected before SMS notifications existed: offer them once.
       if (smsOn && cc.notify && !cc.notify.asked) return screenNotify(token);
       document.querySelector('header .who').textContent = cc.displayName;
+      renderTabs();
       showMic(cc);
       (msgs[token] || []).forEach(addBubble);
       scrollDown(); markRead(cc);
@@ -776,15 +789,16 @@
     lastShown = 0; shownKeys = {}; recPanelOpen = false;
     document.title = (c.displayName || 'Dot Dash') + ' · Dot Dash';
     var many = chats.filter(function (x) { return x.claim; }).length > 1;
-    show('<header>' + (many ? '<button class="hbtn back" id="back" aria-label="All chats">‹</button>' : '') +
+    show('<header' + (many ? ' class="withtabs"' : '') + '>' +
       mark(24, 'mark') + '<div class="who">' + esc(c.displayName || '') + '</div><button class="hbtn" id="addc">+ Add</button></header>' +
+      (many ? '<nav class="tabs" id="tabs" aria-label="Your chats"></nav>' : '') +
       '<div id="log"><div class="empty" id="empty">Say hello! Your messages appear on ' + esc(c.displayName || 'the Dot Dash') + '\'s screen.</div></div>' +
       '<div id="pushArea"></div>' +
       '<footer class="compose"><div class="row"><textarea id="msg" rows="1" maxlength="400" placeholder="Message"></textarea>' +
       '<button class="mic" id="mic" aria-label="Record a voice note" hidden>' + ICON.mic + '</button>' +
       '<button class="btn send" id="send">Send</button></div><div class="recbar" id="recbar" hidden></div><div class="preview" id="preview"></div>' +
       '<div class="links">' + (smsOn ? '<button id="sms">SMS notifications</button>·' : '') + '<a href="/privacy.html">Privacy</a>·<button id="leave">Leave this chat</button></div></footer>');
-    if (many) document.getElementById('back').onclick = inbox;
+    if (many) renderTabs();
     if (smsOn) document.getElementById('sms').onclick = function () { screenNotify(c.token); };
     document.getElementById('addc').onclick = screenAddChat;
     var box = document.getElementById('msg');
@@ -815,6 +829,32 @@
         screenGone(true);
       });
     };
+  }
+
+  // The tab row above an open chat. Rebuilt in place (not by re-rendering the
+  // chat) when a background chat gets a message or ends, so the compose box
+  // keeps whatever is half-typed.
+  function renderTabs() {
+    var nav = document.getElementById('tabs');
+    if (!nav) return;
+    var keep = nav.scrollLeft;
+    nav.innerHTML = chats.filter(function (x) { return x.claim; }).map(function (x) {
+      var on = x.token === current, nu = !on && unread(x);
+      return '<button class="tab' + (x.ended ? ' gone' : '') + '" data-t="' + esc(x.token) + '"' + (on ? ' aria-current="true"' : '') +
+        ' aria-label="' + esc((x.displayName || 'Dot Dash') + (x.ended ? ', chat ended' : '') + (nu ? ', new message' : '')) + '">' +
+        '<span>' + esc(x.displayName || 'Dot Dash') + '</span>' + (nu ? '<span class="dot" aria-hidden="true"></span>' : '') + '</button>';
+    }).join('');
+    nav.scrollLeft = keep;
+    Array.prototype.forEach.call(nav.querySelectorAll('.tab'), function (b) {
+      b.onclick = function () {
+        var t = b.getAttribute('data-t'), x = byToken(t);
+        if (t === current) return;
+        if (x && x.ended) { drop(t); current = t; return screenGone(false); }
+        openChat(t);
+      };
+    });
+    var act = nav.querySelector('[aria-current]');
+    if (act && act.scrollIntoView && !keep) act.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
 
   // The opt-in form for a chat that is already connected.
@@ -856,6 +896,7 @@
     noteLast(token);
     if (view === 'chat' && current === token) { list.forEach(addBubble); scrollDown(); if (!document.hidden) markRead(byToken(token)); }
     else if (view === 'inbox') inbox();
+    else if (view === 'chat') renderTabs();
   }
 
   // ------------------------------------------------------------ voice notes --
@@ -1177,6 +1218,7 @@
     first.then(function (ok) {
       if (!ok) { polls[token] = false; return; }
       if (view === 'inbox') inbox();
+      else if (view === 'chat') renderTabs();
       (function loop() {
         var c = byToken(token);
         if (!c || !polls[token] || leaving[token]) { polls[token] = false; return; }
@@ -1204,6 +1246,7 @@
     var c = byToken(token);
     if (c) { upsert({ token: token, ended: true }); polls[token] = false; }
     if (view === 'inbox') inbox();
+    else if (view === 'chat') renderTabs();
   }
 
   // Our claim no longer matches: another device took the link, or this claim
@@ -1216,6 +1259,7 @@
     polls[token] = false;
     if (current === token) openLink(token);
     else if (view === 'inbox') inbox();
+    else if (view === 'chat') renderTabs();
   }
 
   // ------------------------------------------------------------------- push --
