@@ -62,6 +62,8 @@ import voiceWorkletSource from './voiceWorklet.js?raw';
       window.dispatchEvent(new Event(INSTALL_CHANGED));
     });
     const isAndroid = () => /Android/i.test(navigator.userAgent);
+    // iPadOS reports itself as a Mac; the touch points give it away.
+    const isIOSWeb = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     // Already opened from the Home Screen: offering to install is noise.
     const isInstalledWebApp = () =>
       window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
@@ -629,7 +631,10 @@ import voiceWorkletSource from './voiceWorklet.js?raw';
       if (APP_STORE_URL) return (
         <div className={`w-full max-w-sm ${className}`}>
           <p className="text-sm text-muted mb-3">On an iPhone?</p>
-          <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" aria-label="Download on the App Store"
+          {/* Same tab on iPhone/iPad: the App Store app takes over an
+              apps.apple.com link only from the tab it was tapped in. Opened as
+              a new tab, Chrome on iOS dropped it and reloaded this page. */}
+          <a href={APP_STORE_URL} target={isIOSWeb() ? undefined : '_blank'} rel="noopener noreferrer" aria-label="Download on the App Store"
             className="inline-block rounded-control active:opacity-70 transition-opacity">
             <AppStoreBadge className="h-14 w-auto" />
           </a>

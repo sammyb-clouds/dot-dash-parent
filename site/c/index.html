@@ -418,7 +418,7 @@
     return '<img src="' + APP_STORE_BADGE + '" alt="Download on the App Store">';
   }
   function iosBlock() {
-    if (APP_STORE_URL) return '<div class="ios"><p>On an iPhone?</p><a href="' + APP_STORE_URL + '" target="_blank" rel="noopener noreferrer">' + badgeSvg() + '</a></div>';
+    if (APP_STORE_URL) return '<div class="ios"><p>On an iPhone?</p><a href="' + APP_STORE_URL + '"' + (isIOS() ? '' : ' target="_blank"') + ' rel="noopener noreferrer">' + badgeSvg() + '</a></div>';
     return '<div class="ios"><p>On an iPhone?</p><button class="btn ghost" id="iosb">Get the iOS app</button></div>';
   }
   function wireIosBlock(back) { var b = document.getElementById('iosb'); if (b) b.onclick = function () { screenIos(back); }; }
