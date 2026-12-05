@@ -336,7 +336,7 @@
          irresistible to form bots, and a filled one is answered exactly like
          success so a bot learns nothing. -->
     <form class="signup" id="signup" action="/signup/api/subscribe" method="post">
-      <p class="signup-line">Let me know when I can get one!</p>
+      <p class="signup-line">Stay in touch</p>
       <div class="signup-row">
         <label class="vh" for="su-email">Email address</label>
         <input class="signup-input" id="su-email" name="email" type="email" required
@@ -456,7 +456,10 @@
     var paint = function (d) {
       // The server decides whether the number is worth showing, not the page:
       // a count of three argues against the product.
-      if (d && d.show) { cnt.textContent = d.count + ' people waiting'; cnt.hidden = false; }
+      if (d && d.show) {
+        cnt.textContent = d.count + (d.count === 1 ? ' person joined' : ' people joined');
+        cnt.hidden = false;
+      }
     };
 
     fetch('/signup/api/count', { headers: { Accept: 'application/json' } })
