@@ -756,7 +756,6 @@
       var cc = byToken(token);
       // A chat connected before SMS notifications existed: offer them once.
       if (smsOn && cc.notify && !cc.notify.asked) return screenNotify(token);
-      document.querySelector('header .who').textContent = cc.displayName;
       renderTabs();
       showMic(cc);
       (msgs[token] || []).forEach(addBubble);
@@ -788,17 +787,18 @@
   function renderChat(c) {
     lastShown = 0; shownKeys = {}; recPanelOpen = false;
     document.title = (c.displayName || 'Dot Dash') + ' · Dot Dash';
-    var many = chats.filter(function (x) { return x.claim; }).length > 1;
-    show('<header' + (many ? ' class="withtabs"' : '') + '>' +
-      mark(24, 'mark') + '<div class="who">' + esc(c.displayName || '') + '</div><button class="hbtn" id="addc">+ Add</button></header>' +
-      (many ? '<nav class="tabs" id="tabs" aria-label="Your chats"></nav>' : '') +
+    // The header is the brand and never changes; who you are talking to is
+    // the highlighted tab, shown even with one chat so the name is always there.
+    show('<header class="withtabs">' +
+      mark(24, 'mark') + '<div class="who">.DASH</div><button class="hbtn" id="addc">+ Add</button></header>' +
+      '<nav class="tabs" id="tabs" aria-label="Your chats"></nav>' +
       '<div id="log"><div class="empty" id="empty">Say hello! Your messages appear on ' + esc(c.displayName || 'the Dot Dash') + '\'s screen.</div></div>' +
       '<div id="pushArea"></div>' +
       '<footer class="compose"><div class="row"><textarea id="msg" rows="1" maxlength="400" placeholder="Message"></textarea>' +
       '<button class="mic" id="mic" aria-label="Record a voice note" hidden>' + ICON.mic + '</button>' +
       '<button class="btn send" id="send">Send</button></div><div class="recbar" id="recbar" hidden></div><div class="preview" id="preview"></div>' +
       '<div class="links">' + (smsOn ? '<button id="sms">SMS notifications</button>·' : '') + '<a href="/privacy.html">Privacy</a>·<button id="leave">Leave this chat</button></div></footer>');
-    if (many) renderTabs();
+    renderTabs();
     if (smsOn) document.getElementById('sms').onclick = function () { screenNotify(c.token); };
     document.getElementById('addc').onclick = screenAddChat;
     var box = document.getElementById('msg');
@@ -834,6 +834,12 @@
   // The tab row above an open chat. Rebuilt in place (not by re-rendering the
   // chat) when a background chat gets a message or ends, so the compose box
   // keeps whatever is half-typed.
+  // A tab carries just the name: "Noah's Dot Dash" -> "Noah". A name set by
+  // hand in the app that does not end that way is shown as it is.
+  function tabName(x) {
+    var n = (x.displayName || '').replace(/\s*['\u2019]s\s+(dot\s*dash|\.dash)\s*$/i, '').trim();
+    return n || 'Dot Dash';
+  }
   function renderTabs() {
     var nav = document.getElementById('tabs');
     if (!nav) return;
@@ -842,7 +848,7 @@
       var on = x.token === current, nu = !on && unread(x);
       return '<button class="tab' + (x.ended ? ' gone' : '') + '" data-t="' + esc(x.token) + '"' + (on ? ' aria-current="true"' : '') +
         ' aria-label="' + esc((x.displayName || 'Dot Dash') + (x.ended ? ', chat ended' : '') + (nu ? ', new message' : '')) + '">' +
-        '<span>' + esc(x.displayName || 'Dot Dash') + '</span>' + (nu ? '<span class="dot" aria-hidden="true"></span>' : '') + '</button>';
+        '<span>' + esc(tabName(x)) + '</span>' + (nu ? '<span class="dot" aria-hidden="true"></span>' : '') + '</button>';
     }).join('');
     nav.scrollLeft = keep;
     Array.prototype.forEach.call(nav.querySelectorAll('.tab'), function (b) {
