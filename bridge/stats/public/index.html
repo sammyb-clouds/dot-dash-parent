@@ -80,6 +80,7 @@ h2 { font-size:15px; margin:0; font-weight:620; }
   font:inherit; font-size:12.5px; padding:3px 10px; border-radius:999px; cursor:pointer;
   border:1px solid var(--ring); background:none; color:var(--ink-2);
 }
+.kind { font-family:inherit; font-size:11px; letter-spacing:.02em; padding:1px 6px; margin-left:6px; border:1px solid var(--grid); border-radius:999px; color:var(--muted); vertical-align:1px; }
 .pill[aria-pressed="true"] { background:var(--ink); color:var(--surface); border-color:var(--ink); }
 .legend { display:flex; gap:14px; font-size:12.5px; color:var(--ink-2); }
 .legend i { width:10px; height:10px; border-radius:3px; display:inline-block; margin-right:5px; vertical-align:-1px; }
@@ -221,7 +222,9 @@ function tiles(o) {
     return (pct > 0 ? "+" : "") + pct + "% vs yesterday";
   };
   const t = [
-    { k: "SEEN IN 15 MIN", v: o.devicesOnline + " / " + o.devicesKnown, d: "devices checking in" },
+    { k: "SEEN IN 15 MIN", v: o.devicesOnline + " / " + o.devicesKnown, d: "devices checking in"
+        + (o.devicesDormant ? " · " + o.devicesDormant + " dormant" : "")
+        + (o.linksKnown ? " · " + o.linksKnown + " link contacts" : "") },
     { k: "MESSAGES 24H", v: fmt(o.last24h.msgs), d: delta(o.last24h.msgs, o.prev24h.msgs, "day"), up: o.last24h.msgs > o.prev24h.msgs },
     { k: "GAME SESSIONS 24H", v: fmt(o.last24h.games), d: delta(o.last24h.games, o.prev24h.games, "day"), up: o.last24h.games > o.prev24h.games },
     { k: "ACTIVE DEVICES 24H", v: fmt(o.devicesActive24h), d: "sent or played" },
@@ -326,18 +329,19 @@ function devicesTable(d) {
     return Math.round(s / 86400) + "d ago";
   };
   const smax = Math.max(1, ...d.rows.flatMap((r) => r.spark));
-  const CAP = 12;
+  // Real devices first, busiest first; then dormant ones; link contacts last.
+  const CAP = Math.max(12, d.rows.filter((r) => r.kind === "device").length);
   const shown = d.rows.slice(0, CAP);
   $("#devices").innerHTML = `<table>
     <thead><tr><th>Device</th><th>Last seen</th><th>Messages, 7d</th><th>Msgs</th><th>Check-ins</th></tr></thead>
     <tbody>${shown.map((r) => `<tr>
-      <td class="dev">${r.dev}</td>
+      <td class="dev"${r.kind === "device" ? "" : ' style="color:var(--muted)"'}>${r.dev}${r.kind === "device" ? "" : ` <span class="kind" title="${r.kind === "link" ? "a web-link or SMS contact, not a Dot Dash" : "a Dot Dash not heard from in 30 days"}">${r.kind}</span>`}</td>
       <td><span class="state"><span class="dot" style="background:${Date.now() - r.lastSeen < 9e5 ? "var(--good)" : "var(--muted)"}"></span>${ago(r.lastSeen)}</span></td>
       <td><span class="srow">${r.spark.map((v) => `<i style="height:${Math.max(1, (v / smax) * 18)}px"></i>`).join("")}</span></td>
       <td>${fmt(r.msgs7d)}</td>
       <td title="broker connections, de-duplicated to one a minute">${fmt(r.conns7d)}</td>
     </tr>`).join("")}</tbody></table>
-    ${d.rows.length > CAP ? `<div class="empty" style="padding:10px 2px 2px">${d.rows.length - CAP} quieter devices not shown — busiest first.</div>` : ""}`;
+    ${d.rows.length > CAP ? `<div class="empty" style="padding:10px 2px 2px">${d.rows.length - CAP} more not shown (${["dormant", "link"].map((k) => { const n = d.rows.slice(CAP).filter((r) => r.kind === k).length; return n ? n + " " + (k === "link" ? "link contacts" : k) : ""; }).filter(Boolean).join(", ") || "quieter devices"}).</div>` : ""}`;
 }
 
 // One quantity split into parts, so one hue in ordinal steps rather than three

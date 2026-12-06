@@ -110,6 +110,9 @@ function classify(topic) {
         return null;
     }
     if (p[1] === "score" && p.length === 4) {
+        // Not a game: the message service's retained "this id is a web-link /
+        // SMS contact, not a device" marker.
+        if (p[2] === "link") return { t: "link", dev: p[3] };
         if (!GAMES.has(p[2])) return null;
         return { t: "game", dev: p[3], game: p[2] };
     }
@@ -152,12 +155,18 @@ client.on("message", async (topic, payload, packet) => {
     // `monitor/<hash>/<stamp>` carries `TYPE,TEXT,SENDER`, so decoding it at all
     // would put the message body in a variable, and a variable is one careless
     // log line away from disk.
-    const control = (c.t === "presence" || c.t === "points" || c.t === "game")
+    const control = (c.t === "presence" || c.t === "points" || c.t === "game" || c.t === "link")
         ? payload.subarray(0, 24).toString("latin1")
         : "";
 
     try {
+        if (c.t === "link") {
+            store.markLink(c.dev, control === "1");
+            return;
+        }
+
         if (c.t === "presence") {
+            if (len === 0) { store.forget(c.dev); return; }
             const online = control.startsWith("ONLINE");
             const now = Date.now();
             const changed = store.markPresence(c.dev, online, now, retained);
@@ -277,14 +286,24 @@ function overview() {
     // instantaneous count is mostly a measure of when you happened to look.
     // Seen-in-the-last-fifteen-minutes is the question that was actually meant.
     const FRESH = 15 * 60e3;
-    let online = 0;
-    for (const [, p] of store.presence) if (now - p.lastSeen < FRESH) online++;
+    // Devices only: link contacts post presence too but are not hardware.
+    // Dormant = a device not heard from in DORMANT (or never, since this
+    // dashboard started): still listed, but out of the "known" count.
+    let online = 0, known = 0, dormant = 0, links = 0;
+    for (const [dev, p] of store.presence) {
+        if (store.links.has(dev)) { links++; continue; }
+        if (isDormant(p, now)) { dormant++; continue; }
+        known++;
+        if (now - p.lastSeen < FRESH) online++;
+    }
 
     return {
         now: new Date(now).toISOString(),
         uptimeSec: Math.round((now - startedAt) / 1000),
-        devicesKnown: store.presence.size,
+        devicesKnown: known,
         devicesOnline: online,
+        devicesDormant: dormant,
+        linksKnown: links,
         devicesActive24h: active.size,
         last24h: {
             msgs: last24.get("msg")?.n || 0,
@@ -323,6 +342,9 @@ function series(range) {
     return { range, bucket: hourly ? "hour" : "day", rows: out };
 }
 
+const DORMANT = 30 * DAY;
+function isDormant(p, now) { return !p.lastSeen || now - p.lastSeen > DORMANT; }
+
 function devices() {
     const now = Date.now();
     const days = [...Array(7)].map((_, i) => dayKey(now - (6 - i) * DAY));
@@ -346,8 +368,10 @@ function devices() {
         // seven days. A board first seen yesterday that has been up the whole
         // time is at 100%, not 14% -- otherwise every new device looks dead.
         const observed = Math.max(3600e3, Math.min(7 * DAY, now - (p.firstSeen ?? p.since)));
+        const link = store.links.has(dev);
         rows.push({
             dev: DEV8(dev),
+            kind: link ? "link" : isDormant(p, now) ? "dormant" : "device",
             state: p.state,
             since: p.since,
             lastSeen: p.lastSeen,
@@ -359,7 +383,8 @@ function devices() {
             spark,
         });
     }
-    rows.sort((a, b) => b.msgs7d - a.msgs7d || b.lastSeen - a.lastSeen);
+    const ORDER = { device: 0, dormant: 1, link: 2 };
+    rows.sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || b.msgs7d - a.msgs7d || b.lastSeen - a.lastSeen);
     return { days, rows };
 }
 

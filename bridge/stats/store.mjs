@@ -35,6 +35,10 @@ export class Store {
         this.presence = new Map();
         // key "day|dev" -> online milliseconds
         this.uptime = new Map();
+        // Hashes the message service has marked as web-link / SMS contacts
+        // (doorbell/score/link/<hash>). They post presence like a device but
+        // are not one, so the dashboard keeps them out of the device counts.
+        this.links = new Set();
         this.dirty = false;
     }
 
@@ -47,6 +51,7 @@ export class Store {
                 this.daily    = new Map(j.daily || []);
                 this.uptime   = new Map(j.uptime || []);
                 this.presence = new Map((j.presence || []).map(([k, v]) => [k, v]));
+                this.links    = new Set(j.links || []);
             } catch (e) {
                 // A truncated rollup file is recoverable: the raw log still holds
                 // the retention window, and replay below rebuilds from it. Losing
@@ -114,6 +119,20 @@ export class Store {
         return !seed;   // a real transition, worth an event row
     }
 
+    markLink(dev, on) {
+        if (on === this.links.has(dev)) return;
+        on ? this.links.add(dev) : this.links.delete(dev);
+        this.dirty = true;
+    }
+
+    // A presence topic cleared to nothing is an identity that no longer exists
+    // (the message service does this when a link contact is removed). A real
+    // device never clears its own; it goes OFFLINE.
+    forget(dev) {
+        if (this.presence.delete(dev)) this.dirty = true;
+        if (this.links.delete(dev)) this.dirty = true;
+    }
+
     // Split an online stretch across the days it spans, so a device left on
     // overnight does not credit twelve hours to the day it happened to start in.
     #creditUptime(dev, from, to) {
@@ -157,6 +176,7 @@ export class Store {
             daily: [...this.daily],
             uptime: [...this.uptime],
             presence: [...this.presence],
+            links: [...this.links],
         });
         // Temp-and-rename: a power cut mid-write leaves the old file intact
         // rather than a half-parsed one, which is the whole reason the raw log

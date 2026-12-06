@@ -322,6 +322,9 @@ test('web link contact: add, claim, lock, both directions, push, leave, new link
     await tick();
     const pres = () => t.client.published.filter((m) => m.topic === `doorbell/presence/${vh}`).at(-1)?.payload;
     assert.equal(pres(), 'OFFLINE');   // virtual contacts never read as online
+    // ...and carry the contact marker the Ops dashboard reads to keep them out of its device counts
+    assert.equal(t.client.published.filter((m) => m.topic === `doorbell/score/link/${vh}`).at(-1)?.payload, '1');
+    assert.equal(t.client.published.find((m) => m.topic === `doorbell/score/link/${vh}`)?.retain, true);
 
     // --- contact -> Dot Dash, cleaned for the device
     r = await t.chat('POST', 'send', { auth, body: { text: 'Hi, Maya! ❤️ see you Sunday' } });

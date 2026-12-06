@@ -135,6 +135,17 @@ export function createService({ db, FieldValue, client, twilio, webPush, fcm, ve
     client.publish(`doorbell/presence/${vh}`, value, { qos: 1, retain: true });
   }
 
+  // "This id is a contact, not a device": a retained "1" on
+  // doorbell/score/link/<vh>, read only by the Ops dashboard so it can keep
+  // web-link and SMS contacts out of its device counts. Nothing else listens.
+  const lmark = new Map();
+  function publishLinkMark(vh, on) {
+    const value = on ? '1' : '';
+    if (lmark.get(vh) === value) return;
+    lmark.set(vh, value);
+    client.publish(`doorbell/score/link/${vh}`, value, { qos: 1, retain: true });
+  }
+
   // "This friend takes voice notes": a retained "1" on doorbell/score/vnote/<vh>
   // makes a walkie show VOICE for the contact (the same marker the app's own
   // id carries; Network.ino sets friendWalkie only, so no CALL is offered).
@@ -163,11 +174,14 @@ export function createService({ db, FieldValue, client, twilio, webPush, fcm, ve
         presence.delete(vh);
         publishVoiceMark(vh, false);
         vmark.delete(vh);
+        publishLinkMark(vh, false);
+        lmark.delete(vh);
       }
     }
     for (const [vh, p] of next) {
       if (!byVhash.has(vh)) client.subscribe(`doorbell/msg/${vh}/#`, { qos: 1 });
       publishPresence(vh, VIRTUAL_PRESENCE);
+      publishLinkMark(vh, true);
       publishVoiceMark(vh, !!VOICE_SECRET && p.channel === 'web' && p.status === 'active');
     }
     byVhash.clear();
