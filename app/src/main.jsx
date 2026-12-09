@@ -2477,23 +2477,81 @@ return (
     const PORTAL = 'http://192.168.4.1';
 
     // Must match the options the device's own portal offers (WebUI.h), because
-    // the device stores whichever POSIX string it is sent.
+    // the device stores whichever POSIX string it is sent. Each entry is
+    // [POSIX string, label, standard offset in minutes east of UTC, phone time
+    // zones that pick it]. A trailing slash matches a whole region.
     const DEVICE_TZ_OPTIONS = [
-      ['EST5EDT,M3.2.0,M11.1.0', 'US Eastern Time'],
-      ['CST6CDT,M3.2.0,M11.1.0', 'US Central Time'],
-      ['MST7MDT,M3.2.0,M11.1.0', 'US Mountain Time'],
-      ['PST8PDT,M3.2.0,M11.1.0', 'US Pacific Time'],
-      ['GMT0BST,M3.5.0/1,M10.5.0', 'UK Time (GMT/BST)'],
-      ['CET-1CEST,M3.5.0,M10.5.0/3', 'Central Europe'],
+      ['EST5EDT,M3.2.0,M11.1.0', 'US Eastern Time', -300, ['America/New_York', 'America/Detroit', 'America/Toronto', 'America/Indiana/', 'America/Kentucky/', 'America/Nassau']],
+      ['CST6CDT,M3.2.0,M11.1.0', 'US Central Time', -360, ['America/Chicago', 'America/Winnipeg', 'America/Menominee', 'America/North_Dakota/']],
+      ['MST7MDT,M3.2.0,M11.1.0', 'US Mountain Time', -420, ['America/Denver', 'America/Boise', 'America/Edmonton']],
+      ['MST7', 'US Arizona (no daylight saving)', -420, ['America/Phoenix', 'America/Hermosillo']],
+      ['PST8PDT,M3.2.0,M11.1.0', 'US Pacific Time', -480, ['America/Los_Angeles', 'America/Vancouver', 'America/Tijuana']],
+      ['AKST9AKDT,M3.2.0,M11.1.0', 'US Alaska Time', -540, ['America/Anchorage', 'America/Juneau', 'America/Sitka', 'America/Nome', 'America/Yakutat']],
+      ['HST10', 'US Hawaii Time', -600, ['Pacific/Honolulu']],
+      ['CST6', 'Mexico City, Central America (UTC-6)', -360, []],
+      ['COT5', 'Colombia, Peru, Ecuador, Panama (UTC-5)', -300, []],
+      ['AST4ADT,M3.2.0,M11.1.0', 'Atlantic Canada (UTC-4)', -240, ['America/Halifax', 'America/Moncton', 'America/Glace_Bay', 'Atlantic/Bermuda']],
+      ['AST4', 'Puerto Rico, Caribbean, Venezuela, Bolivia (UTC-4)', -240, []],
+      ['CLT4CLST,M9.1.0/0,M4.1.0/0', 'Chile (UTC-4)', -240, ['America/Santiago']],
+      ['NST3:30NDT,M3.2.0,M11.1.0', 'Newfoundland (UTC-3:30)', -210, ['America/St_Johns']],
+      ['BRT3', 'Brazil, Argentina, Uruguay, Paraguay (UTC-3)', -180, []],
+      ['FNT2', 'Mid-Atlantic (UTC-2)', -120, []],
+      ['AZOT1AZOST,M3.5.0/0,M10.5.0/1', 'Azores (UTC-1)', -60, ['Atlantic/Azores']],
+      ['CVT1', 'Cape Verde (UTC-1)', -60, []],
+      ['GMT0BST,M3.5.0/1,M10.5.0', 'UK, Ireland (GMT/BST)', 0, ['Europe/London', 'Europe/Dublin', 'Europe/Belfast', 'Europe/Guernsey', 'Europe/Jersey', 'Europe/Isle_of_Man']],
+      ['WET0WEST,M3.5.0/1,M10.5.0', 'Portugal, Canary Islands (UTC+0)', 0, ['Europe/Lisbon', 'Atlantic/Canary', 'Atlantic/Madeira', 'Atlantic/Faroe']],
+      ['GMT0', 'Iceland, West Africa (UTC+0)', 0, []],
+      ['CET-1CEST,M3.5.0,M10.5.0/3', 'Central Europe', 60, ['Europe/']],
+      ['WAT-1', 'Nigeria, West Central Africa (UTC+1)', 60, []],
+      ['EET-2EEST,M3.5.0/3,M10.5.0/4', 'Eastern Europe (UTC+2)', 120, ['Europe/Athens', 'Europe/Helsinki', 'Europe/Kiev', 'Europe/Kyiv', 'Europe/Bucharest', 'Europe/Sofia', 'Europe/Riga', 'Europe/Tallinn', 'Europe/Vilnius', 'Europe/Chisinau', 'Asia/Nicosia']],
+      ['SAST-2', 'South Africa, Central Africa (UTC+2)', 120, []],
+      ['MSK-3', 'Moscow, Turkey, Saudi Arabia, East Africa (UTC+3)', 180, ['Europe/Moscow', 'Europe/Istanbul', 'Europe/Minsk']],
+      ['IRST-3:30', 'Iran (UTC+3:30)', 210, []],
+      ['GST-4', 'Dubai, Gulf, Caucasus (UTC+4)', 240, []],
+      ['AFT-4:30', 'Afghanistan (UTC+4:30)', 270, []],
+      ['PKT-5', 'Pakistan, Kazakhstan, Uzbekistan (UTC+5)', 300, []],
+      ['IST-5:30', 'India, Sri Lanka (UTC+5:30)', 330, []],
+      ['NPT-5:45', 'Nepal (UTC+5:45)', 345, []],
+      ['BDT-6', 'Bangladesh, Bhutan (UTC+6)', 360, []],
+      ['MMT-6:30', 'Myanmar (UTC+6:30)', 390, []],
+      ['ICT-7', 'Thailand, Vietnam, Indonesia West (UTC+7)', 420, []],
+      ['CST-8', 'China, Singapore, Philippines, Perth (UTC+8)', 480, []],
+      ['JST-9', 'Japan, Korea (UTC+9)', 540, []],
+      ['ACST-9:30', 'Australia Darwin (UTC+9:30)', 570, []],
+      ['ACST-9:30ACDT,M10.1.0,M4.1.0/3', 'Australia Adelaide (UTC+9:30)', 570, ['Australia/Adelaide', 'Australia/Broken_Hill']],
+      ['AEST-10', 'Australia Brisbane, Guam (UTC+10)', 600, []],
+      ['AEST-10AEDT,M10.1.0,M4.1.0/3', 'Australia Sydney, Melbourne (UTC+10)', 600, ['Australia/Sydney', 'Australia/Melbourne', 'Australia/Hobart', 'Australia/Canberra']],
+      ['SBT-11', 'Solomon Islands, New Caledonia (UTC+11)', 660, []],
+      ['NZST-12NZDT,M9.5.0,M4.1.0/3', 'New Zealand (UTC+12)', 720, ['Pacific/Auckland']],
+      ['FJT-12', 'Fiji, Marshall Islands (UTC+12)', 720, []],
+      ['TOT-13', 'Samoa, Tonga (UTC+13)', 780, []],
+      ['LINT-14', 'Kiribati Line Islands (UTC+14)', 840, []],
+      ['SST11', 'American Samoa, Niue (UTC-11)', -660, []],
+      ['TAHT10', 'Tahiti, Cook Islands (UTC-10)', -600, []],
     ];
 
-    // Pick the device timezone from the phone's January UTC offset. January so
-    // daylight saving never shifts the answer. Anything unrecognised defaults to
-    // US Eastern, the device's own default, and the picker stays editable.
+    // Pick the device timezone from the phone's own zone when it is one we know,
+    // else from its standard UTC offset, preferring an option that matches
+    // whether the phone observes daylight saving. Anything unrecognised defaults to US Eastern, the device's own
+    // default, and the picker stays editable.
     const guessDeviceTz = () => {
-      const minutesEast = -new Date(new Date().getFullYear(), 0, 1).getTimezoneOffset();
-      const index = { '-300': 0, '-360': 1, '-420': 2, '-480': 3, '0': 4, '60': 5 }[String(minutesEast)];
-      return DEVICE_TZ_OPTIONS[index === undefined ? 0 : index][0];
+      let zone = '';
+      try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { /* old engines */ }
+      const named = zone && (
+        DEVICE_TZ_OPTIONS.find((o) => o[3].includes(zone)) ||
+        DEVICE_TZ_OPTIONS.find((o) => o[3].some((z) => z.endsWith('/') && zone.startsWith(z)))
+      );
+      if (named) return named[0];
+      const year = new Date().getFullYear();
+      const jan = new Date(year, 0, 1).getTimezoneOffset();
+      const jul = new Date(year, 6, 1).getTimezoneOffset();
+      // Standard time is the larger offset west, in either hemisphere.
+      const minutesEast = -Math.max(jan, jul);
+      const hasDst = jan !== jul;
+      const byOffset =
+        DEVICE_TZ_OPTIONS.find((o) => o[2] === minutesEast && o[0].includes(',') === hasDst) ||
+        DEVICE_TZ_OPTIONS.find((o) => o[2] === minutesEast);
+      return (byOffset || DEVICE_TZ_OPTIONS[0])[0];
     };
 
     const pause = (ms) => new Promise((r) => setTimeout(r, ms));
