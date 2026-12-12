@@ -209,7 +209,11 @@ caller's Firebase ID token and gives that parent a broker login of their own,
   no profile and no devices loses its login. Run one now:
   `curl -X POST http://127.0.0.1:8790/internal/app-reconcile`
 - nginx: `location = /app-login`, zone `applogin` 30 r/m, burst 20.
-- The app falls back to the shared login only if `/app-login` is unreachable.
+- **`dotdash-app` was RETIRED 2026-12-12**: removed from `passwd` and `aclfile`
+  (backup `/root/mosquitto-backup-20261212-175112`), and the app's fallback
+  deleted (a7d36ac). Zero logins in the 7 days before; applogintest 42/42 after;
+  the old password is refused on 8884 and 8886. The app now retries
+  `/app-login` every 15s instead of falling back. Historical note:
   **Retiring `dotdash-app`** (remove it from `/etc/mosquitto/passwd` and
   `aclfile`, `systemctl reload mosquitto`) closes the hole for good -- but breaks
   every app build still carrying the shared login, so only after the web app and
