@@ -956,19 +956,15 @@ import voiceWorkletSource from './voiceWorklet.js?raw';
     // reaches only this account's parent inbox and devices, plus pairing -- the
     // broker refuses everything else, including another family's child.
     //
-    // The shared login below is the old way: its password is in every copy of
-    // this file, and it can read every family's messages. It stays only as a
-    // fallback while every installed app moves over; once the broker stops
-    // accepting it, delete it from here.
+    // The shared app login that used to back this up was retired on the broker
+    // 2026-12-12 -- its password sat in every copy of this file and could read
+    // every account. With no personal login there is no connection; the app
+    // keeps asking until the login service answers.
     const APP_LOGIN_URL = 'https://app.dotdashdevice.com/app-login';
-    const SHARED_BROKER = {
-      url: 'wss://mqtt.dotdashdevice.com:8884/mqtt',
-      username: 'dotdash-app',
-      password: 'sqEh8Vx6hNE5ZaBKDG2LP1X',
-    };
-
-    // What the current personal login may reach. `personal` is false on the
-    // shared login, which reaches everything and never needs refreshing.
+    // Only used to probe whether this page may open websockets at all.
+    const BROKER_PROBE_URL = 'wss://mqtt.dotdashdevice.com:8886/mqtt';
+    // What the current personal login may reach. `personal` is false until one
+    // is in use.
     const brokerAccess = { personal: false, granted: new Set(), inFlight: null, lastAsked: '' };
 
     async function fetchBrokerLogin(user) {
@@ -1526,7 +1522,7 @@ import voiceWorkletSource from './voiceWorklet.js?raw';
         let cancelled = false;
 
         let isCanvasBlocked = false;
-        try { const testWs = new WebSocket(SHARED_BROKER.url); testWs.close(); } 
+        try { const testWs = new WebSocket(BROKER_PROBE_URL); testWs.close(); } 
         catch (err) { isCanvasBlocked = true; }
 
         if (isCanvasBlocked) {
@@ -1878,8 +1874,7 @@ import voiceWorkletSource from './voiceWorklet.js?raw';
 
         // This parent's own broker login (see ensureBrokerAccess): the one saved on
         // this phone if there is one, so connecting never waits on the login
-        // service; otherwise fetched now; and -- only if neither exists -- the
-        // shared one.
+        // service; otherwise fetched now. There is no shared fallback any more.
         //
         // The login service is asked every time regardless, in the background:
         // that call is what brings the broker's rules for this parent up to date
@@ -1893,11 +1888,12 @@ import voiceWorkletSource from './voiceWorklet.js?raw';
           let login = savedBrokerLogin(user.uid);
           if (!login) {
             try { login = await refresh; }
-            catch (e) { console.warn('[mqtt] personal broker login unavailable, using the shared login:', e.message); }
+            catch (e) { console.warn('[mqtt] personal broker login unavailable, retrying in 15s:', e.message); }
           }
           if (cancelled) return;
-          brokerAccess.personal = !!login;
-          const target = login || SHARED_BROKER;
+          if (!login) { setTimeout(() => { if (!cancelled) connectBroker(); }, 15000); return; }
+          brokerAccess.personal = true;
+          const target = login;
           client = mqtt.connect(target.url, {
             username: target.username,
             password: target.password,
