@@ -5,7 +5,7 @@
  * re-derived: the 48, 24 and 16 unit drawings, each measured off the object --
  * the enclosure outline as the frame, the round SELECT cap as the dot, the
  * screen window as a true rectangle for the dash, and the engraved smile
- * centred on the frame. brand/marks/README.md has the measurements and says
+ * one unit wider than centred, extended left (Sam, 2026-12-13). brand/marks/README.md has the measurements and says
  * why the smile disappears at 16 and why the dot stops being a circle at 3px.
  *
  * Why not the <img src="icon.jpg"> this page used before: that file is an
@@ -26,10 +26,10 @@ import React from 'react';
 const GRIDS = {
   48: [[6,10,36,1],[5,11,38,1],[4,12,2,1],[42,12,2,1],[3,13,2,1],[43,13,2,1],
        [2,14,2,19],[44,14,2,19],[13,19,3,1],[12,20,5,1],[26,20,12,5],[11,21,7,3],
-       [12,24,5,1],[13,25,3,1],[22,30,1,1],[25,30,1,1],[23,31,2,1],[3,33,2,1],
+       [12,24,5,1],[13,25,3,1],[21,30,1,1],[25,30,1,1],[22,31,3,1],[3,33,2,1],
        [43,33,2,1],[4,34,2,1],[42,34,2,1],[5,35,38,1],[6,36,36,1]],
   24: [[3,5,18,1],[2,6,1,1],[21,6,1,1],[1,7,1,9],[22,7,1,9],[7,10,2,1],[6,11,4,2],
-       [13,11,6,2],[7,13,2,1],[10,15,4,1],[2,16,1,1],[21,16,1,1],[3,17,18,1]],
+       [13,11,6,2],[7,13,2,1],[9,15,5,1],[2,16,1,1],[21,16,1,1],[3,17,18,1]],
   16: [[2,4,12,1],[1,5,1,6],[14,5,1,6],[4,7,3,3],[9,8,4,1],[2,11,12,1]],
 };
 
