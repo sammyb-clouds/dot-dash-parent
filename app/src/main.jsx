@@ -3177,7 +3177,7 @@ return (
              {step === 'PAIRING' && (
                 <div className="w-full max-w-sm my-auto space-y-4">
                    <h2 className="text-xl font-bold mb-2">Link Your Device</h2>
-                   <p className="text-muted mb-6 text-left">On your Dot Dash, go to <SettingsIcon className="inline w-4 h-4 align-text-bottom" /> <strong>TOOLS &gt; LINK CODE</strong> and enter the 6-character code it shows below.</p>
+                   <p className="text-muted mb-6 text-left">On your Dot Dash, go to <SettingsIcon className="inline w-4 h-4 align-text-bottom" /> <strong>TOOLS &gt; LINK CODE</strong> (PAIRING on older Dot Dashes) and enter the 6-character code it shows below.</p>
                    {error && <div className="text-danger text-sm bg-sunken p-3 rounded-control">{error}</div>}
                    <input type="text" placeholder="AB-12-CD" maxLength="8" className="w-full bg-sunken px-4 py-4 rounded-control outline-none font-device placeholder:normal-case text-center uppercase text-2xl tracking-widest border border-rule focus:border-accent" value={pairingCode} onChange={e=>setPairingCode(e.target.value.toUpperCase())} />
                    <button onClick={handlePairingSubmit} disabled={loading} className="w-full bg-accent text-accent-ink font-bold py-4 rounded-control mt-4 disabled:bg-rule disabled:text-muted">
@@ -3828,7 +3828,7 @@ return (
          const old = activeDevice;
          const code = replaceCode.trim().toUpperCase();
          const say = (msg) => setBrokenStatus({ busy: true, msg, error: false });
-         if (!/^[0-9A-F]{6}$/.test(code)) return setBrokenStatus({ busy: false, msg: 'The link code is 6 characters, shown under TOOLS > LINK CODE on the new Dot Dash.', error: true });
+         if (!/^[0-9A-F]{6}$/.test(code)) return setBrokenStatus({ busy: false, msg: 'The link code is 6 characters, shown under TOOLS > LINK CODE (PAIRING on older Dot Dashes) on the new Dot Dash.', error: true });
          if (code === String(old.pairingCode || '').toUpperCase()) return setBrokenStatus({ busy: false, msg: "That's the code of the device being replaced. Enter the new device's code.", error: true });
          if (!mqttClient?.connected) return setBrokenStatus({ busy: false, msg: 'Not connected. Check your internet connection and try again.', error: true });
 
@@ -3898,7 +3898,7 @@ return (
            if (!reply) {
              return setBrokenStatus({
                busy: false, error: true,
-               msg: "The new Dot Dash didn't answer. Make sure it is on, connected to Wi-Fi, and showing TOOLS > LINK CODE, then try again."
+               msg: "The new Dot Dash didn't answer. Make sure it is on, connected to Wi-Fi, and showing TOOLS > LINK CODE (PAIRING on older Dot Dashes), then try again."
                  + (released ? ` ${childName}'s old Dot Dash has already been released, so this is safe to retry.` : ''),
              });
            }
@@ -4251,7 +4251,7 @@ return (
                   <>
                     <ol className="list-decimal list-inside text-sm text-muted space-y-1 mb-3 leading-relaxed">
                       <li>Turn on the new Dot Dash and connect it to Wi-Fi.</li>
-                      <li>On it, open <strong>TOOLS &gt; LINK CODE</strong>.</li>
+                      <li>On it, open <strong>TOOLS &gt; LINK CODE</strong> (PAIRING on older Dot Dashes).</li>
                       <li>Enter the code it shows.</li>
                     </ol>
                     <input type="text" placeholder="New device's code" maxLength={6} disabled={busy || brokenStatus.done}
@@ -4288,7 +4288,7 @@ return (
              <div className="p-6 h-full flex flex-col">
                 <button onClick={()=>setUnlinkMode(false)} className="flex items-center text-muted font-bold mb-6"><ArrowLeft className="w-5 h-5 mr-1"/> Back</button>
                 <h2 className="text-2xl font-bold mb-4">Unlink Device</h2>
-                <p className="text-muted mb-6">Navigate to <SettingsIcon className="inline w-4 h-4 align-text-bottom" /> <strong>TOOLS &gt; LINK CODE</strong> on the Dot Dash and enter the code below to confirm unlinking.</p>
+                <p className="text-muted mb-6">Navigate to <SettingsIcon className="inline w-4 h-4 align-text-bottom" /> <strong>TOOLS &gt; LINK CODE</strong> (PAIRING on older Dot Dashes) on the Dot Dash and enter the code below to confirm unlinking.</p>
                 <input type="text" placeholder="Link Code" className="w-full bg-card px-4 py-4 rounded-control outline-none font-device placeholder:normal-case text-center uppercase text-xl tracking-widest border border-rule focus:border-accent mb-6" value={unlinkCode} onChange={e=>setUnlinkCode(e.target.value)} />
                 <button onClick={handleUnlink} className="w-full py-4 text-danger-ink font-bold bg-danger rounded-control active:opacity-90">Confirm Unlink</button>
                 
