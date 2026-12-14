@@ -307,7 +307,7 @@
 </head>
 <body>
 <a class="skip" href="#what">Skip to what a Dot Dash is</a>
-<a class="drop-banner" id="store-banner" href="/store" hidden><b>The Dot Dash store is open.</b> <em id="sb-body"></em> <span>Buy a pair&nbsp;&rarr;</span></a>
+<a class="drop-banner" id="store-banner" href="/store" hidden><b id="sb-head"></b> <em id="sb-body"></em> <span id="sb-cta">Buy a pair&nbsp;&rarr;</span></a>
 <main>
   <div class="hero">
     <svg class="logo" viewBox="0 0 48 48" role="img" aria-label="Dot Dash"
@@ -497,33 +497,87 @@
   }
 
 
-  // ---- Store banner: the live count of pairs in the store (see the CSS note).
-  // The $80-until-Friday sale ends Fri 2026-12-04 at midnight ET, and the banner goes
-  // with it (Sam, 2026-12-03). The end is a fixed instant in UTC, so a viewer's time
-  // zone can't extend it, and a tab left open overnight drops it at the next poll.
-  // When this date is past, the markup and this block can come out of the page.
-  var SALE_END = Date.parse('2026-12-05T05:00:00Z');
+  // ---- Store banner: what the store is doing right now, from the store's own answer.
+  // /store/api/stock (the drop app, same origin through nginx) lists what is on sale.
+  // An item that has not opened yet reports available: 0 AND an opens_at, so this strip
+  // counts down to the opening and then turns into the "N pairs available" banner.
+  //
+  // THE SERVER DECIDES WHEN IT IS OPEN, not this page. When the countdown here reaches
+  // zero we ask again rather than announce an open store on the strength of a visitor's
+  // clock, which can be wrong or set deliberately. No answer, nothing on sale, or nothing
+  // left to buy means no banner, so the page never advertises a pair it cannot sell.
   var sb = document.getElementById('store-banner');
-  if (sb && window.fetch && Date.now() < SALE_END) {
+  if (sb && window.fetch) {
+    var sbHead = document.getElementById('sb-head');
     var sbBody = document.getElementById('sb-body');
-    var sbPaint = function (d) {
-      if (Date.now() >= SALE_END) { sb.hidden = true; return; }
-      if (!d || !d.ok || !d.items) return;          // no answer: keep what's shown
-      var n = 0;
-      d.items.forEach(function (i) { n += i.available || 0; });
-      // Nothing on sale, or nothing left to buy: no banner (Sam, 2026-12-01).
-      // A hold that lapses unpaid puts a pair back, and the next poll shows it again.
-      if (n <= 0) { sb.hidden = true; return; }
-      sbBody.textContent = n + (n === 1 ? ' pair' : ' pairs') + ' available, first come, first served.';
+    var sbCta  = document.getElementById('sb-cta');
+    var sbOpens = null;   // ms since epoch of the soonest opening still ahead, else null
+    var sbAvail = 0;      // pairs buyable right now, summed over the items on sale
+    var sbFastUntil = 0;  // poll every second until this moment (just after an opening)
+
+    // Days and hours while there is a day to go, then hours and minutes, then minutes.
+    // Never seconds: a banner that ticks every second pulls the eye off the page.
+    var sbWhen = function (ms) {
+      var m = Math.floor(ms / 60000), d = Math.floor(m / 1440),
+          h = Math.floor((m % 1440) / 60), mm = m % 60;
+      if (d) return d + (d === 1 ? ' day ' : ' days ') + h + 'h ' + mm + 'm';
+      if (h) return h + 'h ' + mm + 'm';
+      return mm + (mm === 1 ? ' minute' : ' minutes');
+    };
+
+    var sbPaint = function () {
+      if (sbOpens !== null) {
+        var left = sbOpens - Date.now();
+        if (left > 0) {
+          sbHead.textContent = 'The Dot Dash store opens in ' + sbWhen(left) + '.';
+          sbBody.textContent = '';
+          sbCta.innerHTML = 'See the countdown&nbsp;&rarr;';
+          sb.hidden = false;
+          return;
+        }
+        // The clock has run out on THIS page. Ask the server what is actually buyable,
+        // quickly for the next minute, and show nothing until it answers.
+        sbOpens = null;
+        sbFastUntil = Date.now() + 60000;
+        sbPoll();
+      }
+      if (sbAvail <= 0) { sb.hidden = true; return; }
+      sbHead.textContent = 'The Dot Dash store is open.';
+      sbBody.textContent = sbAvail + (sbAvail === 1 ? ' pair' : ' pairs') + ' available, first come, first served.';
+      sbCta.innerHTML = 'Buy a pair&nbsp;&rarr;';
       sb.hidden = false;
     };
+
+    var sbRead = function (d) {
+      if (!d || !d.ok || !d.items) return;        // no usable answer: keep what is shown
+      var n = 0, soonest = null;
+      d.items.forEach(function (i) {
+        n += i.available || 0;
+        if (i.opens_at) {
+          var t = Date.parse(i.opens_at);
+          if (!isNaN(t) && t > Date.now() && (soonest === null || t < soonest)) soonest = t;
+        }
+      });
+      sbAvail = n;
+      sbOpens = soonest;
+      if (soonest === null && n > 0) sbFastUntil = 0;   // open and stocked: back to 15s
+      sbPaint();
+    };
+
     var sbPoll = function () {
       if (document.visibilityState === 'hidden') return;
       fetch('/store/api/stock', { cache: 'no-store', headers: { Accept: 'application/json' } })
-        .then(function (r) { return r.json(); }).then(sbPaint).catch(function () {});
+        .then(function (r) { return r.json(); }).then(sbRead).catch(function () {});
     };
+
     sbPoll();
     setInterval(sbPoll, 15000);
+    // The countdown's own tick. Repaints only while something is counting down, and
+    // carries the quick re-poll for the minute after an opening.
+    setInterval(function () {
+      if (sbOpens !== null) sbPaint();
+      else if (Date.now() < sbFastUntil) sbPoll();
+    }, 1000);
     document.addEventListener('visibilitychange', sbPoll);
   }
 
