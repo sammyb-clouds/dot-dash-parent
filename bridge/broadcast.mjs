@@ -28,6 +28,20 @@
 // never used the form and are the likeliest to ignore or flag a message.
 // Resend does not record a contact's source, so an import is recognised by
 // what an import looks like: many contacts created in the same minute.
+//
+// WITHIN each group the order is SHUFFLED, not oldest-first (Sam, 2026-12-14).
+// Sending by age meant the same people were last every single time, and on a
+// first-come-first-served sale the send order IS the queue: whoever is mailed in
+// the fourth hour is buying from whatever the first hour left behind.
+//
+// The shuffle is a sort on sha256(CAMPAIGN | email), which is better than
+// shuffling the array for two reasons. A given campaign always produces the SAME
+// order, so a run that is stopped and restarted carries on in the order it began.
+// And a contact's position relative to the others does not move when the audience
+// grows mid-campaign, which a Fisher-Yates over a longer array would. A new
+// campaign name gives a completely different order.
+//
+//   --by-age   fall back to the old oldest-first ordering.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -39,36 +53,43 @@ import crypto from 'node:crypto';
 //   drop1-open      "Buy a Dot Dash pair: Registration is open"      sent 2026-11-18, 260/0
 //   drop1-lastcall  "Dot Dash registration closes today at noon ET"  sent 2026-11-20, 259/1 (an @example.com)
 //   store-open-2026-11 "A few Dot Dash pairs, now $80, first come..."  sent 2026-11-29, 266/1 (an @example.com)
+//   store-sale-2026-12 "A Dot Dash pair is $80 until Friday at midnight" sent 2026-12-03, 267
 // The header logo is site/media/email-mark.png, served from dotdashdevice.com: the
 // 48-grid pixel mark at 3x, white ground (an email card is white in every client).
 //
-// store-sale-2026-12: the same $80, now with an end date. The urgency is REAL both ways
-// and the copy says so: the price goes back to $100 after Friday, and the stock may run
-// out first. That deadline is a promise -- the price HAS to be set back to $100 on
-// Saturday, or the next deadline we write is worth nothing.
-// Still no number of pairs in the copy: the count can drop while this is going out, and
-// the store's own page is the live truth.
-// Sam's own copy, 2026-12-03: no greeting, no "it goes back to $100" line (the subject's
-// deadline carries it), and no what-a-Dot-Dash-is paragraph -- this list has had three
-// emails already and knows.
-const CAMPAIGN = 'store-sale-2026-12';
-const SUBJECT = 'A Dot Dash pair is $80 until Friday at midnight';
+// drop-2026-12-15: five pairs opening at a stated minute, Sam's own copy.
+// THE LIST IS NOT THE LIST THIS FILE USED TO MAIL. 575 of the 843 joined in the six days
+// from 2026-12-08, after an Instagram reel went round, and have had nothing but the
+// welcome mail -- so this one opens by greeting them and saying what the reel was,
+// instead of the "you have had three of these already" shorthand of the last two.
+// The Instagram URL is the CLEAN reel link: the one Sam pasted carried a ?dmpr= share
+// token tied to his own account, which has no business in 843 inboxes.
+// Shipping and VAT are a footnote rather than a paragraph (Sam, 2026-12-14). The numbers
+// are the real ones: $8 US, $20-$30 outside it, and the EU/UK import VAT the checkout
+// actually adds -- see src/lib/import-tax.ts in the drop repo.
+const CAMPAIGN = 'drop-2026-12-15';
+const SUBJECT = 'Five Dot Dash pairs go on sale tomorrow at noon ET';
 // The inbox's grey line under the subject. Without one, clients show the first
-// words of the body, which here would be "DOT DASH Hi,".
-const PREHEADER = 'Only a couple of pairs are left at that price. No drawing and no waiting.';
-const POSTAL = 'Dot Dash · 467 Van Buren St, Brooklyn, NY 11221';
+// words of the body, which here would be "DOT DASH Hello and welcome".
+const PREHEADER = '$100 a pair until they are gone.';
+const POSTAL = 'Dot Dash \u00b7 467 Van Buren St, Brooklyn, NY 11221';
 const STORE_URL = 'https://dotdashdevice.com/store';
+const REEL_URL = 'https://www.instagram.com/reel/DgqrX8UyzA0/';
 
-const TEXT = `A Dot Dash pair is $80 instead of $100 until Friday at midnight ET.
+const TEXT = `Hello and welcome to all the new members of the Dot Dash mailing list! (This post went viral last week: ${REEL_URL})
 
-Only a couple of pairs are left at that price, so the stock may well run out before the clock does. No drawing and no waiting: pick a pair, put in your address, and pay.
+Many of you have asked when you can get your hands on Dot Dash. Here's your answer:
 
-Buy a pair: ${STORE_URL}
+Five pairs go on sale tomorrow, Tuesday December 15, at noon ET.
 
-One pair per person, $80 plus shipping, and we ship worldwide.
+$100 a pair. On sale until they sell out. ${STORE_URL}
+
+There is a countdown on that page now. The Buy button turns on at noon Tuesday.
 
 Sam
 Dot Dash
+
+FYI, shipping inside the US is $8. Outside it, $20 to $30 depending on where you are. If you are in the UK or the EU, import VAT is added at checkout \u2014 usually $26 to $33 on a $100 pair, so there is nothing to pay on delivery.
 
 --
 You're getting this because you joined the Dot Dash list.
@@ -91,13 +112,16 @@ const HTML = `<!doctype html>
 <img src="https://dotdashdevice.com/media/email-mark.png" width="96" height="64" alt="Dot Dash" style="display:block;margin:0 auto 10px;width:96px;height:64px;border:0;outline:none;image-rendering:pixelated">
 <span style="display:block;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:20px;line-height:1.2;letter-spacing:.04em">DOT DASH</span>
 </a>
-<p style="${P}">A Dot Dash pair is <strong>$80</strong> instead of $100 <strong>until Friday at midnight ET</strong>.</p>
-<p style="${P}">Only a couple of pairs are left at that price, so the stock may well run out before the clock does. No drawing and no waiting: pick a pair, put in your address, and pay.</p>
+<p style="${P}">Hello and welcome to all the new members of the Dot Dash mailing list! (<a href="${REEL_URL}" style="color:#2563eb">This post</a> went viral last week&hellip;)</p>
+<p style="${P}">Many of you have asked when you can get your hands on Dot Dash. Here&rsquo;s your answer:</p>
+<p style="${P}"><strong>Five pairs go on sale tomorrow, Tuesday December 15, at noon ET.</strong></p>
+<p style="${P}">$100 a pair. On sale until they sell out.</p>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px"><tr><td style="border-radius:12px;background:#2563eb">
 <a href="${STORE_URL}" style="display:inline-block;padding:13px 20px 12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:15px;letter-spacing:.04em;color:#ffffff;text-decoration:none;text-transform:uppercase">Buy a pair</a>
 </td></tr></table>
-<p style="${P}">One pair per person, $80 plus shipping, and we ship worldwide.</p>
-<p style="margin:0">Sam<br>Dot Dash</p>
+<p style="${P}">There is a countdown on that page now. The Buy button turns on at noon Tuesday.</p>
+<p style="margin:0 0 18px">Sam<br>Dot Dash</p>
+<p style="margin:0;padding-top:14px;border-top:1px solid #ece8e1;font-size:13px;line-height:1.5;color:#55514b">FYI, shipping inside the US is $8. Outside it, $20 to $30 depending on where you are. If you are in the UK or the EU, import VAT is added at checkout &mdash; usually $26 to $33 on a $100 pair, so there is nothing to pay on delivery.</p>
 </td></tr>
 <tr><td style="padding:0 24px 20px;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#55514b;border-top:1px solid #ece8e1">
 <p style="margin:14px 0 0">You&rsquo;re getting this because you joined the Dot Dash list. <a href="%UNSUB%" style="color:#2563eb">Unsubscribe</a>.</p>
@@ -198,6 +222,10 @@ function readSent() {
 }
 
 // Website signups first (oldest first: they have waited longest), then imports.
+// This campaign's place in the queue for one address. Stable for a given campaign
+// and address, and independent of who else is on the list.
+const rank = (e) => crypto.createHash('sha256').update(`${CAMPAIGN}|${norm(e)}`).digest('hex');
+
 function order(contacts) {
   const perMinute = new Map();
   for (const c of contacts) {
@@ -206,8 +234,10 @@ function order(contacts) {
   }
   const isImport = (c) => (perMinute.get(String(c.created_at || '').slice(0, 16)) || 0) >= BATCH_MINUTE_MIN;
   const byAge = (a, b) => String(a.created_at).localeCompare(String(b.created_at));
-  const direct = contacts.filter((c) => !isImport(c)).sort(byAge);
-  const imported = contacts.filter(isImport).sort(byAge);
+  const byLot = (a, b) => rank(a.email).localeCompare(rank(b.email));
+  const sort = BY_AGE ? byAge : byLot;
+  const direct = contacts.filter((c) => !isImport(c)).sort(sort);
+  const imported = contacts.filter(isImport).sort(sort);
   return { direct, imported, all: [...direct, ...imported] };
 }
 
@@ -239,6 +269,7 @@ const val = (n, d) => { const i = args.indexOf(n); return i >= 0 && args[i + 1] 
 const LIVE = flag('--live');
 const TEST = val('--test', null);
 const HOURS = Number(val('--hours', '12'));
+const BY_AGE = flag('--by-age');
 
 if (!API_KEY || !AUDIENCE) { console.error(`RESEND_API_KEY and RESEND_AUDIENCE_ID must be set (read from ${ENV_FILE})`); process.exit(2); }
 if (!SECRET) { console.error(`No unsubscribe secret at ${STORE_DIR}/secret. Refusing: links would not work.`); process.exit(2); }
@@ -259,7 +290,8 @@ let todo = all.filter((c) => !sent.has(hash(c.email)));
 
 const gapMs = todo.length ? (HOURS * 3600_000) / todo.length : 0;
 log(`audience: ${contacts.length} contacts, ${contacts.length - active(contacts).length} unsubscribed`);
-log(`order: ${direct.length} website signups first, then ${imported.length} imported`);
+log(`order: ${direct.length} website signups first, then ${imported.length} imported` +
+    `, ${BY_AGE ? 'oldest first' : `shuffled within each by ${CAMPAIGN}`}`);
 log(`already sent in ${CAMPAIGN}: ${sent.size} | to send now: ${todo.length}`);
 log(`pace: one every ~${(gapMs / 60000).toFixed(1)} min (±30%), over ~${HOURS} h`);
 log(`from: ${FROM} | reply-to: ${REPLY_TO}`);
