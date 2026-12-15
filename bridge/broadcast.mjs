@@ -57,39 +57,29 @@ import crypto from 'node:crypto';
 // The header logo is site/media/email-mark.png, served from dotdashdevice.com: the
 // 48-grid pixel mark at 3x, white ground (an email card is white in every client).
 //
-// drop-2026-12-15: five pairs opening at a stated minute, Sam's own copy.
-// THE LIST IS NOT THE LIST THIS FILE USED TO MAIL. 575 of the 843 joined in the six days
-// from 2026-12-08, after an Instagram reel went round, and have had nothing but the
-// welcome mail -- so this one opens by greeting them and saying what the reel was,
-// instead of the "you have had three of these already" shorthand of the last two.
-// The Instagram URL is the CLEAN reel link: the one Sam pasted carried a ?dmpr= share
-// token tied to his own account, which has no business in 843 inboxes.
-// Shipping and VAT are a footnote rather than a paragraph (Sam, 2026-12-14). The numbers
-// are the real ones: $8 US, $20-$30 outside it, and the EU/UK import VAT the checkout
-// actually adds -- see src/lib/import-tax.ts in the drop repo.
-const CAMPAIGN = 'drop-2026-12-15';
-const SUBJECT = 'Five Dot Dash pairs go on sale tomorrow at noon ET';
+// drop-2026-12-15-live: the "it is open now" mail, sent AT the opening minute.
+// Sam's own copy, and it is two lines on purpose -- the heads-up mail sent the day
+// before (drop-2026-12-15) carried the detail, including shipping and import VAT,
+// so this one exists only to say go. Anything longer competes with the five pairs.
+// THE SEND ORDER IS THE POINT (Sam, 2026-12-14). Nobody is mailed early, so the
+// random order IS the queue: it decides who reaches the store first, and because the
+// shuffle is keyed on the campaign name it comes out differently every drop. That is
+// why this goes out over ~30 minutes and not four hours -- a four-hour tail would mail
+// 800 people about a store that sold out in the first ten minutes.
+const CAMPAIGN = 'drop-2026-12-15-live';
+const SUBJECT = 'The Dot Dash store is open';
 // The inbox's grey line under the subject. Without one, clients show the first
-// words of the body, which here would be "DOT DASH Hello and welcome".
-const PREHEADER = '$100 a pair until they are gone.';
-const POSTAL = 'Dot Dash \u00b7 467 Van Buren St, Brooklyn, NY 11221';
+// words of the body, which here would be "DOT DASH The store is open".
+const PREHEADER = 'Five pairs, $100 each, first come, first served.';
+const POSTAL = 'Dot Dash · 467 Van Buren St, Brooklyn, NY 11221';
 const STORE_URL = 'https://dotdashdevice.com/store';
-const REEL_URL = 'https://www.instagram.com/reel/DgqrX8UyzA0/';
 
-const TEXT = `Hello and welcome to all the new members of the Dot Dash mailing list! (This post went viral last week: ${REEL_URL})
+const TEXT = `The store is open. Five pairs, $100 each, first come, first served.
 
-Many of you have asked when you can get your hands on Dot Dash. Here's your answer:
-
-Five pairs go on sale tomorrow, Tuesday December 15, at noon ET.
-
-$100 a pair. On sale until they sell out. ${STORE_URL}
-
-There is a countdown on that page now. The Buy button turns on at noon Tuesday.
+Buy a pair: ${STORE_URL}
 
 Sam
 Dot Dash
-
-FYI, shipping inside the US is $8. Outside it, $20 to $30 depending on where you are. If you are in the UK or the EU, import VAT is added at checkout \u2014 usually $26 to $33 on a $100 pair, so there is nothing to pay on delivery.
 
 --
 You're getting this because you joined the Dot Dash list.
@@ -112,16 +102,11 @@ const HTML = `<!doctype html>
 <img src="https://dotdashdevice.com/media/email-mark.png" width="96" height="64" alt="Dot Dash" style="display:block;margin:0 auto 10px;width:96px;height:64px;border:0;outline:none;image-rendering:pixelated">
 <span style="display:block;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:20px;line-height:1.2;letter-spacing:.04em">DOT DASH</span>
 </a>
-<p style="${P}">Hello and welcome to all the new members of the Dot Dash mailing list! (<a href="${REEL_URL}" style="color:#2563eb">This post</a> went viral last week&hellip;)</p>
-<p style="${P}">Many of you have asked when you can get your hands on Dot Dash. Here&rsquo;s your answer:</p>
-<p style="${P}"><strong>Five pairs go on sale tomorrow, Tuesday December 15, at noon ET.</strong></p>
-<p style="${P}">$100 a pair. On sale until they sell out.</p>
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px"><tr><td style="border-radius:12px;background:#2563eb">
+<p style="${P}"><strong>The store is open.</strong> Five pairs, $100 each, first come, first served.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px"><tr><td style="border-radius:12px;background:#2563eb">
 <a href="${STORE_URL}" style="display:inline-block;padding:13px 20px 12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:15px;letter-spacing:.04em;color:#ffffff;text-decoration:none;text-transform:uppercase">Buy a pair</a>
 </td></tr></table>
-<p style="${P}">There is a countdown on that page now. The Buy button turns on at noon Tuesday.</p>
 <p style="margin:0 0 18px">Sam<br>Dot Dash</p>
-<p style="margin:0;padding-top:14px;border-top:1px solid #ece8e1;font-size:13px;line-height:1.5;color:#55514b">FYI, shipping inside the US is $8. Outside it, $20 to $30 depending on where you are. If you are in the UK or the EU, import VAT is added at checkout &mdash; usually $26 to $33 on a $100 pair, so there is nothing to pay on delivery.</p>
 </td></tr>
 <tr><td style="padding:0 24px 20px;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#55514b;border-top:1px solid #ece8e1">
 <p style="margin:14px 0 0">You&rsquo;re getting this because you joined the Dot Dash list. <a href="%UNSUB%" style="color:#2563eb">Unsubscribe</a>.</p>
