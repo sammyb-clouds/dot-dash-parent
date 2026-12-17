@@ -90,7 +90,8 @@ const GAMES = new Set(["dotty", "dasher", "train", "defender", "jumper"]);
 // against the first few bytes before the first comma -- the rest of that payload
 // is `TYPE,TEXT,SENDER` and the TEXT part is the message itself, which must
 // never be read, stored, or logged. Anything unrecognised is "other".
-const MSG_TAGS = new Set(["TEXT", "MORSE", "PULSE", "GAME"]);
+// VNOTE is a walkie voice note (the payload is VNOTE,<note id>,<sender>).
+const MSG_TAGS = new Set(["TEXT", "MORSE", "PULSE", "GAME", "VNOTE"]);
 function msgTag(payload) {
     const head = payload.subarray(0, 6).toString("latin1").toUpperCase();
     const tag = head.split(",")[0];
@@ -190,6 +191,10 @@ client.on("message", async (topic, payload, packet) => {
 
         if (c.t === "msg") {
             if (retained) return;             // redelivery of an old message copy
+            // An empty payload is the app clearing a Monitor copy, not a message.
+            // Counting these once made "other" the biggest kind, and inflated the
+            // message totals by one for every copy the app cleared.
+            if (len === 0) return;
             // The byte count and a type tag; never the bytes. The leaf is NOT
             // used as the timestamp: a device with no clock stamps these with
             // millis(), so 5- and 8-digit leaves exist alongside 13-digit epochs.
@@ -388,7 +393,7 @@ function devices() {
     return { days, rows };
 }
 
-// How messages break down by kind -- typed, keyed morse, or a pulse. The tag is
+// How messages break down by kind -- typed, keyed morse, a game move or a voice note. The tag is
 // a format marker the firmware puts in front of the payload, not content.
 function msgKinds(days = 30) {
     const now = Date.now();

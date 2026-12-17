@@ -8,7 +8,7 @@ Counts what happens on the network. Never records what anyone said.
 
 | Recorded | Not recorded |
 |---|---|
-| that a message was sent, its **byte count**, and its format tag (`text`/`morse`/`pulse`) | the message itself — no body is ever decoded, let alone stored |
+| that a message was sent, its **byte count**, and its format tag (`text`/`morse`/`pulse`/`game`/`vnote` = voice note) | the message itself — no body is ever decoded, let alone stored |
 | device **check-ins**, and when each was last seen | the client id, which in the broker log is child-name-like |
 | **personal bests** per game, and points awarded | anything tying a hash to a child or a parent |
 | the first 8 characters of the topic hash, as the device's name on the page | the id itself, and no reverse lookup exists in this code |
