@@ -336,7 +336,7 @@
          irresistible to form bots, and a filled one is answered exactly like
          success so a bot learns nothing. -->
     <form class="signup" id="signup" action="/signup/api/subscribe" method="post">
-      <p class="signup-line">Stay in touch</p>
+      <p class="signup-line">Pairs are made in small batches. The list hears about the next one first.</p>
       <div class="signup-row">
         <label class="vh" for="su-email">Email address</label>
         <input class="signup-input" id="su-email" name="email" type="email" required
@@ -457,7 +457,7 @@
       // The server decides whether the number is worth showing, not the page:
       // a count of three argues against the product.
       if (d && d.show) {
-        cnt.textContent = d.count + (d.count === 1 ? ' person joined' : ' people joined');
+        cnt.textContent = d.count + (d.count === 1 ? ' person on the list.' : ' people on the list.');
         cnt.hidden = false;
       }
     };
@@ -489,7 +489,9 @@
             return;
           }
           su.elements.email.value = '';
-          show(res.d.already ? "You are already on the list." : "Thanks \u2014 you are on the list. Check your email.");
+          show(res.d.already
+            ? "You are already on the list. You will hear before the next batch."
+            : "Thanks \u2014 you are on the list. You will hear before the next batch goes on sale.");
           paint(res.d);
         })
         .catch(function () { btn.disabled = false; show('Something went wrong. Please try again shortly.', true); });
