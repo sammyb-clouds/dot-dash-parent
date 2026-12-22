@@ -1320,7 +1320,8 @@ import voiceWorkletSource from './voiceWorklet.js?raw';
 
       // Devices reporting a flat battery, keyed by device id.
       // Deliberately NOT persisted to localStorage, unlike messages above: this
-      // mirrors a RETAINED broker topic that the device owns and clears itself,
+      // mirrors a RETAINED broker topic that the device sets and clears itself
+      // (dismissing the card in the Log clears it too),
       // and the broker replays it on every subscribe. Caching it locally would
       // only create a window where the app shows a warning for a device that was
       // plugged in hours ago. Let it come from the device, every time.
@@ -2257,7 +2258,7 @@ import voiceWorkletSource from './voiceWorklet.js?raw';
           <div className="flex-1 flex flex-col px-4 overflow-hidden" style={{ paddingTop: 'max(env(safe-area-inset-top), 1rem)' }}>
             
             {activeTab === 'chat' && <ChatView unreadByChild={unreadByChild} mqttClient={mqttClient} messages={messages} setMessages={setMessages} parentProfile={parentProfile} devices={devices} activeChildId={activeChildId} setActiveChildId={setActiveChildId} childOnlineStatus={childOnlineStatus} activeChildLabel={activeChildLabel} user={user} deviceVoice={deviceVoice} />}
-            {activeTab === 'monitor' && <MonitorView monitorMessages={monitorMessages} devices={devices} activeChildId={activeChildId} setActiveChildId={setActiveChildId} activeChildLabel={activeChildLabel} pendingApprovals={pendingApprovals} setPendingApprovals={setPendingApprovals} mqttClient={mqttClient} lowBattery={lowBattery} pendingFriendReqs={pendingFriendReqs} setPendingFriendReqs={setPendingFriendReqs} user={user} parentProfile={parentProfile} deviceContacts={deviceContacts} deviceFirmware={deviceFirmware} />}
+            {activeTab === 'monitor' && <MonitorView monitorMessages={monitorMessages} devices={devices} activeChildId={activeChildId} setActiveChildId={setActiveChildId} activeChildLabel={activeChildLabel} pendingApprovals={pendingApprovals} setPendingApprovals={setPendingApprovals} mqttClient={mqttClient} lowBattery={lowBattery} setLowBattery={setLowBattery} pendingFriendReqs={pendingFriendReqs} setPendingFriendReqs={setPendingFriendReqs} user={user} parentProfile={parentProfile} deviceContacts={deviceContacts} deviceFirmware={deviceFirmware} />}
             {activeTab === 'tutorials' && <div className="h-full overflow-y-auto pb-4"><TutorialsView /></div>}
             {activeTab === 'settings' && <div className="h-full overflow-y-auto pb-4">
                <SettingsView onContactMode={onContactMode} user={user} parentProfile={parentProfile} devices={devices} activeChildId={activeChildId} setActiveChildId={setActiveChildId} activeDevice={activeDevice} mqttClient={mqttClient} appId={appId} startAddDeviceFlow={() => setIsWizardActive(true)} childOnlineStatus={childOnlineStatus} deviceWifi={deviceWifi} deviceArcade={deviceArcade} deviceTypewriter={deviceTypewriter} deviceFirmware={deviceFirmware} deviceContacts={deviceContacts} devicePoints={devicePoints} deviceArcadeRules={deviceArcadeRules} deviceSeen={deviceSeen} deviceFinding={deviceFinding} setDeviceFinding={setDeviceFinding} findAsked={findAsked} setFindAsked={setFindAsked} />
@@ -5349,7 +5350,7 @@ return (
       );
     }
 
-    function MonitorView({ monitorMessages, devices, activeChildId, setActiveChildId, activeChildLabel, pendingApprovals = [], setPendingApprovals, mqttClient, lowBattery = {}, pendingFriendReqs = [], setPendingFriendReqs, user, parentProfile, deviceContacts = {}, deviceFirmware = {} }) {
+    function MonitorView({ monitorMessages, devices, activeChildId, setActiveChildId, activeChildLabel, pendingApprovals = [], setPendingApprovals, mqttClient, lowBattery = {}, setLowBattery, pendingFriendReqs = [], setPendingFriendReqs, user, parentProfile, deviceContacts = {}, deviceFirmware = {} }) {
       const activeMonitorMsgs = monitorMessages.filter(m => m.childMac === activeChildId && !isGameTraffic(m.type)).sort((a, b) => b.id - a.id);
 
       // Entries from the database carry the recipient's HASH -- that is what
@@ -5376,6 +5377,20 @@ return (
       // on the child you are not currently looking at is exactly the one you
       // would otherwise miss.
       const lowBatteryDevices = devices.filter(d => lowBattery[d.id]);
+
+      // Dismissing empties the device's retained slot rather than hiding the
+      // card locally. The device publishes only when it GOES low, so nothing
+      // refills the slot until it has a new low battery to report -- and the
+      // warning leaves every phone on this account, not just this one.
+      const dismissLowBattery = async (d) => {
+        setLowBattery(prev => {
+          const next = { ...prev };
+          delete next[d.id];
+          return next;
+        });
+        const hash = d.hashedId || await hashId(d.identity.name + d.identity.pin);
+        try { mqttClient?.publish(`doorbell/monitor/${hash}/battery`, '', { qos: 1, retain: true }); } catch (e) {}
+      };
 
       // Only show requests still worth answering. A stranger added through
       // Settings instead of this card leaves the retained topic behind, so drop
@@ -5452,8 +5467,13 @@ return (
           {lowBatteryDevices.length > 0 && (
             <div className="shrink-0 space-y-3 mb-4">
               {lowBatteryDevices.map(d => (
-                <div key={d.id} className="bg-card rounded-card p-4 border border-rule border-l-[3px] border-l-danger">
-                  <div className="flex items-center space-x-2 mb-2 text-danger font-bold text-sm">
+                <div key={d.id} className="bg-card rounded-card p-4 border border-rule border-l-[3px] border-l-danger relative">
+                  <button onClick={() => dismissLowBattery(d)}
+                    aria-label={`Dismiss low battery warning for ${displayName(`${d.identity.name}${d.identity.pin}`)}`}
+                    className="absolute top-0 right-0 w-11 h-11 flex items-center justify-center text-muted active:text-ink">
+                    <X className="w-4 h-4" />
+                  </button>
+                  <div className="flex items-center space-x-2 mb-2 pr-8 text-danger font-bold text-sm">
                     <BatteryLow className="w-5 h-5" />
                     <span>Low battery</span>
                   </div>
@@ -5461,9 +5481,6 @@ return (
                     <span className="font-device">{displayName(`${d.identity.name}${d.identity.pin}`)}</span>{' '}
                     needs charging. The battery icon is blinking on the device.
                   </p>
-                  {/* No dismiss button, on purpose. The device owns this warning
-                      and withdraws it itself once it is charging, so a parent
-                      cannot swipe away a problem that is still real. */}
                   <p className="text-muted text-[13px] mt-2">Clears on its own once it's plugged in.</p>
                 </div>
               ))}
